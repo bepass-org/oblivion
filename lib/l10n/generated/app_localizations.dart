@@ -181,6 +181,12 @@ abstract class L10n {
   /// **'Validating tunnel'**
   String get stateValidating;
 
+  /// No description provided for @stateReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting'**
+  String get stateReconnecting;
+
   /// No description provided for @stateConnected.
   ///
   /// In en, this message translates to:
@@ -300,6 +306,18 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Light'**
   String get themeLight;
+
+  /// No description provided for @themeBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get themeBlack;
+
+  /// No description provided for @themeBlackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pure black, easier on OLED screens and their battery'**
+  String get themeBlackDesc;
 
   /// No description provided for @themeSystem.
   ///
@@ -616,7 +634,7 @@ abstract class L10n {
   /// No description provided for @protocolMasqueDesc.
   ///
   /// In en, this message translates to:
-  /// **'Modern QUIC/HTTP-3 transport, best on healthy networks'**
+  /// **'Modern QUIC/⁠HTTP-⁠3 transport, best on healthy networks'**
   String get protocolMasqueDesc;
 
   /// No description provided for @protocolWireGuard.
@@ -676,7 +694,7 @@ abstract class L10n {
   /// No description provided for @transportH3.
   ///
   /// In en, this message translates to:
-  /// **'HTTP/3 over QUIC'**
+  /// **'HTTP/⁠3 over QUIC'**
   String get transportH3;
 
   /// No description provided for @transportH3Desc.
@@ -688,7 +706,7 @@ abstract class L10n {
   /// No description provided for @transportH2.
   ///
   /// In en, this message translates to:
-  /// **'HTTP/2 over TCP'**
+  /// **'HTTP/⁠2 over TCP'**
   String get transportH2;
 
   /// No description provided for @transportH2Desc.
@@ -696,6 +714,180 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Looks like an ordinary website. Pick this when UDP is blocked'**
   String get transportH2Desc;
+
+  /// No description provided for @quicOpener.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP/⁠3 opener'**
+  String get quicOpener;
+
+  /// No description provided for @quicOpenerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'What goes ahead of every HTTP/⁠3 handshake. Some networks cut a UDP flow they do not recognise and let one through that starts like a call'**
+  String get quicOpenerDesc;
+
+  /// No description provided for @quicOpenerAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get quicOpenerAuto;
+
+  /// No description provided for @quicOpenerAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Both a STUN request and a QUIC v2 packet; a scan keeps whichever gets an answer'**
+  String get quicOpenerAutoDesc;
+
+  /// No description provided for @quicOpenerStun.
+  ///
+  /// In en, this message translates to:
+  /// **'STUN'**
+  String get quicOpenerStun;
+
+  /// No description provided for @quicOpenerStunDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Start every handshake like a voice or video call'**
+  String get quicOpenerStunDesc;
+
+  /// No description provided for @quicOpenerQuicV2.
+  ///
+  /// In en, this message translates to:
+  /// **'QUIC v2'**
+  String get quicOpenerQuicV2;
+
+  /// No description provided for @quicOpenerQuicV2Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Send first a QUIC version 2 packet the gateway answers'**
+  String get quicOpenerQuicV2Desc;
+
+  /// No description provided for @quicOpenerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get quicOpenerOff;
+
+  /// No description provided for @quicOpenerOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing goes ahead of the handshake'**
+  String get quicOpenerOffDesc;
+
+  /// No description provided for @handshakeVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshake abroad'**
+  String get handshakeVia;
+
+  /// No description provided for @handshakeViaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The HTTP/⁠3 handshake goes through a helper in another country, then the connection moves to your own line at full speed. The exit stays in the helper\'s country'**
+  String get handshakeViaDesc;
+
+  /// No description provided for @handshakeViaOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The handshake goes from your own line'**
+  String get handshakeViaOffDesc;
+
+  /// No description provided for @handshakeViaCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon in a country'**
+  String get handshakeViaCountry;
+
+  /// No description provided for @handshakeViaCountryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon starts in the country you pick and makes only the handshake. From Iran, DE reaches the same Cloudflare edge'**
+  String get handshakeViaCountryDesc;
+
+  /// No description provided for @handshakeViaProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'A proxy of your own'**
+  String get handshakeViaProxy;
+
+  /// No description provided for @handshakeViaProxyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A socks5:// or http:// proxy abroad makes the handshake'**
+  String get handshakeViaProxyDesc;
+
+  /// No description provided for @handshakeViaIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Works only with MASQUE over HTTP/⁠3 and IPv4, without Psiphon or Tor before WARP; it stays off until then'**
+  String get handshakeViaIdle;
+
+  /// No description provided for @handshakeViaUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'A proxy helper does not go with dialling out through a proxy; pick a country instead'**
+  String get handshakeViaUpstream;
+
+  /// No description provided for @proxyUrlRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a proxy address such as socks5://127.0.0.1:1080 or http://host:8080'**
+  String get proxyUrlRefusal;
+
+  /// No description provided for @nat64.
+  ///
+  /// In en, this message translates to:
+  /// **'Gool exit (NAT64)'**
+  String get nat64;
+
+  /// No description provided for @nat64Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Gool dials its WireGuard hop through a public NAT64, so Cloudflare puts the exit in that NAT64\'s country'**
+  String get nat64Desc;
+
+  /// No description provided for @nat64AutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The Netherlands, Britain, Finland or the United States, whichever answers'**
+  String get nat64AutoDesc;
+
+  /// No description provided for @nat64OffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial directly; the exit stays in your own country'**
+  String get nat64OffDesc;
+
+  /// No description provided for @nat64Country.
+  ///
+  /// In en, this message translates to:
+  /// **'One country'**
+  String get nat64Country;
+
+  /// No description provided for @nat64CountryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the NAT64s of the country you pick'**
+  String get nat64CountryDesc;
+
+  /// No description provided for @customList.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own list'**
+  String get customList;
+
+  /// No description provided for @nat64CustomDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Country codes or /96 prefixes of your own, separated by commas'**
+  String get nat64CustomDesc;
+
+  /// No description provided for @nat64Refusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write NL, GB, FI, US or /96 prefixes, separated by commas'**
+  String get nat64Refusal;
 
   /// No description provided for @scanMode.
   ///
@@ -835,6 +1027,12 @@ abstract class L10n {
   /// **'Local port the core listens on'**
   String get socksPortDesc;
 
+  /// No description provided for @proxyPortsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'SOCKS5 listens on this port, and the HTTP proxy on {http}'**
+  String proxyPortsDesc(String http);
+
   /// No description provided for @allowLan.
   ///
   /// In en, this message translates to:
@@ -946,7 +1144,7 @@ abstract class L10n {
   /// No description provided for @fragmentDesc.
   ///
   /// In en, this message translates to:
-  /// **'Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/2'**
+  /// **'Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/⁠2'**
   String get fragmentDesc;
 
   /// No description provided for @logLevel.
@@ -1183,6 +1381,18 @@ abstract class L10n {
   /// **'Save'**
   String get save;
 
+  /// No description provided for @valueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get valueOff;
+
+  /// No description provided for @valueDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get valueDefault;
+
   /// No description provided for @copyLogs.
   ///
   /// In en, this message translates to:
@@ -1290,30 +1500,6 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Reliability'**
   String get sectionReliability;
-
-  /// No description provided for @wgEndpoint.
-  ///
-  /// In en, this message translates to:
-  /// **'WireGuard server'**
-  String get wgEndpoint;
-
-  /// No description provided for @wgEndpointDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave empty and it will pick one'**
-  String get wgEndpointDesc;
-
-  /// No description provided for @h2Endpoint.
-  ///
-  /// In en, this message translates to:
-  /// **'HTTP/2 server'**
-  String get h2Endpoint;
-
-  /// No description provided for @h2EndpointDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'The server used in HTTP/2 mode'**
-  String get h2EndpointDesc;
 
   /// No description provided for @wiwSection.
   ///
@@ -1456,8 +1642,14 @@ abstract class L10n {
   /// No description provided for @tlsGroupsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Key share groups offered during the handshake'**
+  /// **'Groups offered for the key exchange, separated by colons'**
   String get tlsGroupsDesc;
+
+  /// No description provided for @tlsGroupsRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write group names separated by \':\', such as P-256:X25519'**
+  String get tlsGroupsRefusal;
 
   /// No description provided for @tlsFingerprint.
   ///
@@ -1468,7 +1660,7 @@ abstract class L10n {
   /// No description provided for @tlsFingerprintDesc.
   ///
   /// In en, this message translates to:
-  /// **'Which client the TLS hello looks like, through its cipher suites and GREASE'**
+  /// **'Which browser or library the TLS hello copies: its suites, groups, signatures and extensions'**
   String get tlsFingerprintDesc;
 
   /// No description provided for @fingerprintChrome.
@@ -1504,7 +1696,7 @@ abstract class L10n {
   /// No description provided for @fingerprintCustomDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your own TLS 1.2 ciphers and GREASE setting below'**
+  /// **'Your own values, set in ClientHello details'**
   String get fingerprintCustomDesc;
 
   /// No description provided for @masqueSni.
@@ -1516,13 +1708,25 @@ abstract class L10n {
   /// No description provided for @masqueSniDesc.
   ///
   /// In en, this message translates to:
-  /// **'The name the MASQUE handshake shows your network. The one you pick is sent as it is on every connection'**
+  /// **'The name the MASQUE handshake shows your network, over HTTP/⁠3 and HTTP/⁠2 alike. A name you pick is sent as it is on every connection'**
   String get masqueSniDesc;
+
+  /// No description provided for @masqueSniAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get masqueSniAuto;
+
+  /// No description provided for @masqueSniAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The default. Sends www.cloudflare.com first and, if the network blocks it, moves on to Cloudflare\'s other names and keeps the one that answers'**
+  String get masqueSniAutoDesc;
 
   /// No description provided for @masqueSniDefaultDesc.
   ///
   /// In en, this message translates to:
-  /// **'The default. Looks like a visit to Cloudflare\'s own site'**
+  /// **'Always this name. Looks like a visit to Cloudflare\'s own site'**
   String get masqueSniDefaultDesc;
 
   /// No description provided for @masqueSniWarpDesc.
@@ -1534,13 +1738,13 @@ abstract class L10n {
   /// No description provided for @masqueSniCustom.
   ///
   /// In en, this message translates to:
-  /// **'A name of your own'**
+  /// **'Names of your own'**
   String get masqueSniCustom;
 
   /// No description provided for @masqueSniCustomDesc.
   ///
   /// In en, this message translates to:
-  /// **'Write any domain name; it is sent exactly as written'**
+  /// **'One name, or several separated by commas for the core to pick from. Sent exactly as written'**
   String get masqueSniCustomDesc;
 
   /// No description provided for @serverNameRefusal.
@@ -1594,7 +1798,7 @@ abstract class L10n {
   /// No description provided for @tlsCiphersDesc.
   ///
   /// In en, this message translates to:
-  /// **'Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome\'s list. HTTP/3 offers TLS 1.3 alone'**
+  /// **'Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome\'s list. HTTP/⁠3 offers TLS 1.3 alone'**
   String get tlsCiphersDesc;
 
   /// No description provided for @tlsCiphersRefusal.
@@ -1615,6 +1819,276 @@ abstract class L10n {
   /// **'Adds the random GREASE values Chrome sends, so the handshake looks like a browser. Turn it off only if a network drops it'**
   String get greaseDesc;
 
+  /// No description provided for @tlsVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Check certificates'**
+  String get tlsVerify;
+
+  /// No description provided for @tlsVerifyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Holds the MASQUE gateway to the certificates the core carries, and checks the WARP API and the ECH key lookup against the device\'s roots. Always on with an organization account'**
+  String get tlsVerifyDesc;
+
+  /// No description provided for @tlsInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip root checks'**
+  String get tlsInsecure;
+
+  /// No description provided for @tlsInsecureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The organization sign-in, the Tor bridge lists, the WARP API and the ECH key lookup are not checked against the device\'s roots. Only for a network that swaps certificates; the MASQUE gateway is not affected'**
+  String get tlsInsecureDesc;
+
+  /// No description provided for @tlsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'ClientHello details'**
+  String get tlsDetails;
+
+  /// No description provided for @tlsDetailsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every value of the fingerprint, used in each TLS handshake the core makes'**
+  String get tlsDetailsDesc;
+
+  /// No description provided for @sectionTlsSuites.
+  ///
+  /// In en, this message translates to:
+  /// **'Suites and groups'**
+  String get sectionTlsSuites;
+
+  /// No description provided for @sectionTlsExtensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get sectionTlsExtensions;
+
+  /// No description provided for @tls13Ciphers.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS 1.3 cipher suites'**
+  String get tls13Ciphers;
+
+  /// No description provided for @tls13CiphersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'In order, separated by \':\', from TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384 and TLS_CHACHA20_POLY1305_SHA256. Left empty, Chrome\'s order'**
+  String get tls13CiphersDesc;
+
+  /// No description provided for @tls13CiphersRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use only these three names, each once, separated by \':\''**
+  String get tls13CiphersRefusal;
+
+  /// No description provided for @tlsKeyShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Key shares'**
+  String get tlsKeyShares;
+
+  /// No description provided for @tlsKeySharesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The groups that get a key share, each one of the TLS groups and in their order. Left empty, Chrome\'s choice'**
+  String get tlsKeySharesDesc;
+
+  /// No description provided for @tlsKeySharesRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from the TLS groups, in their order, each once'**
+  String get tlsKeySharesRefusal;
+
+  /// No description provided for @tlsSigalgs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature algorithms'**
+  String get tlsSigalgs;
+
+  /// No description provided for @tlsSigalgsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'In order, BoringSSL\'s names separated by \':\', such as ecdsa_secp256r1_sha256. Left empty, Chrome\'s eight'**
+  String get tlsSigalgsDesc;
+
+  /// No description provided for @tlsSigalgsRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write names separated by \':\', each once'**
+  String get tlsSigalgsRefusal;
+
+  /// No description provided for @tlsCertCompression.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate compression'**
+  String get tlsCertCompression;
+
+  /// No description provided for @tlsCertCompressionNoneDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'None offered'**
+  String get tlsCertCompressionNoneDesc;
+
+  /// No description provided for @tlsCertCompressionChromeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'As Chrome offers it'**
+  String get tlsCertCompressionChromeDesc;
+
+  /// No description provided for @tlsCertCompressionFirefoxDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'As Firefox offers it'**
+  String get tlsCertCompressionFirefoxDesc;
+
+  /// No description provided for @tlsCertCompressionRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from zlib, brotli and zstd, each once, separated by \':\''**
+  String get tlsCertCompressionRefusal;
+
+  /// No description provided for @tlsAlps.
+  ///
+  /// In en, this message translates to:
+  /// **'Application settings (ALPS)'**
+  String get tlsAlps;
+
+  /// No description provided for @tlsAlpsOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not offered'**
+  String get tlsAlpsOffDesc;
+
+  /// No description provided for @tlsAlpsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New codepoint'**
+  String get tlsAlpsNew;
+
+  /// No description provided for @tlsAlpsNewDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'As Chrome sends it now'**
+  String get tlsAlpsNewDesc;
+
+  /// No description provided for @tlsAlpsOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Old codepoint'**
+  String get tlsAlpsOld;
+
+  /// No description provided for @tlsAlpsOldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'As Chrome 120 sent it'**
+  String get tlsAlpsOldDesc;
+
+  /// No description provided for @tlsServerPadding.
+  ///
+  /// In en, this message translates to:
+  /// **'Server padding'**
+  String get tlsServerPadding;
+
+  /// No description provided for @tlsServerPaddingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bytes of padding asked of the server, from 0 to 65535; Chrome asks for 6000. Left empty, none'**
+  String get tlsServerPaddingDesc;
+
+  /// No description provided for @tlsTrustAnchors.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust anchor IDs'**
+  String get tlsTrustAnchors;
+
+  /// No description provided for @tlsTrustAnchorsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted IDs separated by \':\', such as 11129.9.1, as Chrome asks for its own. They change no certificate check'**
+  String get tlsTrustAnchorsDesc;
+
+  /// No description provided for @tlsTrustAnchorsRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write dotted numbers separated by \':\', such as 11129.9.1'**
+  String get tlsTrustAnchorsRefusal;
+
+  /// No description provided for @greaseSigalgs.
+  ///
+  /// In en, this message translates to:
+  /// **'GREASE in signature algorithms'**
+  String get greaseSigalgs;
+
+  /// No description provided for @greaseSigalgsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A GREASE value first among them, as Chrome puts it'**
+  String get greaseSigalgsDesc;
+
+  /// No description provided for @echGrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoy ECH'**
+  String get echGrease;
+
+  /// No description provided for @echGreaseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends an ECH extension that hides nothing when there is no ECH key, as Chrome and Firefox do'**
+  String get echGreaseDesc;
+
+  /// No description provided for @ocspStapling.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for OCSP'**
+  String get ocspStapling;
+
+  /// No description provided for @ocspStaplingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The status_request extension Chrome sends'**
+  String get ocspStaplingDesc;
+
+  /// No description provided for @signedTimestamps.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for certificate timestamps'**
+  String get signedTimestamps;
+
+  /// No description provided for @signedTimestampsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The signed_certificate_timestamp extension Chrome sends'**
+  String get signedTimestampsDesc;
+
+  /// No description provided for @sessionTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Session ticket'**
+  String get sessionTicket;
+
+  /// No description provided for @sessionTicketDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The session_ticket extension Chrome sends'**
+  String get sessionTicketDesc;
+
+  /// No description provided for @shuffleExtensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle extensions'**
+  String get shuffleExtensions;
+
+  /// No description provided for @shuffleExtensionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A new order on every handshake, as Chrome; off keeps one order, as Firefox, Python and Go'**
+  String get shuffleExtensionsDesc;
+
   /// No description provided for @apiAddress.
   ///
   /// In en, this message translates to:
@@ -1632,6 +2106,30 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Enter an IP address or a domain, with an optional port such as 188.114.97.6:443'**
   String get apiAddressRefusal;
+
+  /// No description provided for @apiHost.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP API name'**
+  String get apiHost;
+
+  /// No description provided for @apiHostDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The host name of the calls that register and renew keys, also sent in their handshake. Left empty, api.devices.cloudflare.com, then api.cloudflareclient.com when it gets no answer'**
+  String get apiHostDesc;
+
+  /// No description provided for @upstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial out through a proxy'**
+  String get upstream;
+
+  /// No description provided for @upstreamDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A proxy already running on this device or your network that the core goes out through, such as socks5://127.0.0.1:1080. Psiphon and Tor use it too when no tunnel carries them'**
+  String get upstreamDesc;
 
   /// No description provided for @dataCheck.
   ///
@@ -1882,7 +2380,7 @@ abstract class L10n {
   /// No description provided for @mtuOptimizeTight.
   ///
   /// In en, this message translates to:
-  /// **'The path is too narrow even for the MASQUE handshake. Try HTTP/2 or WireGuard if the tunnel will not come up.'**
+  /// **'The path is too narrow even for the MASQUE handshake. Try HTTP/⁠2 or WireGuard if the tunnel will not come up.'**
   String get mtuOptimizeTight;
 
   /// No description provided for @mtuOptimizeBusy.
@@ -1939,6 +2437,12 @@ abstract class L10n {
   /// **'Enter a number of seconds between {min} and {max}'**
   String secondsRangeRefusal(String min, String max);
 
+  /// No description provided for @numberRangeRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from {min} to {max}'**
+  String numberRangeRefusal(String min, String max);
+
   /// No description provided for @dnsRefusal.
   ///
   /// In en, this message translates to:
@@ -1950,6 +2454,18 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Reconnect for this to take effect'**
   String get settingsNeedReconnect;
+
+  /// No description provided for @reconnectNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings changed. Reconnect to use them.'**
+  String get reconnectNeeded;
+
+  /// No description provided for @reconnectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get reconnectAction;
 
   /// No description provided for @devNote.
   ///
@@ -1972,19 +2488,19 @@ abstract class L10n {
   /// No description provided for @devNoteIntro.
   ///
   /// In en, this message translates to:
-  /// **'On heavily filtered networks, and in Iran above all, MASQUE over HTTP/3 rarely stays up. HTTP/3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.'**
+  /// **'On heavily filtered networks, and in Iran above all, MASQUE over HTTP/⁠3 rarely stays up. HTTP/⁠3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.'**
   String get devNoteIntro;
 
   /// No description provided for @devNoteHttp2Title.
   ///
   /// In en, this message translates to:
-  /// **'Start with HTTP/2'**
+  /// **'Start with HTTP/⁠2'**
   String get devNoteHttp2Title;
 
   /// No description provided for @devNoteHttp2Body.
   ///
   /// In en, this message translates to:
-  /// **'In Settings, set Connection type to HTTP/2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.'**
+  /// **'In WARP settings, set Connection type to HTTP/⁠2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.'**
   String get devNoteHttp2Body;
 
   /// No description provided for @devNoteWireGuardTitle.
@@ -2008,7 +2524,7 @@ abstract class L10n {
   /// No description provided for @devNoteGoolBody.
   ///
   /// In en, this message translates to:
-  /// **'Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP, so it comes out on a foreign address instead of an Iranian one. It follows the connection type you pick, so on a restricted line use it over HTTP/2. The older WARP inside WARP is still in the list as Classic Gool.'**
+  /// **'Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP through a public NAT64, so it comes out in that NAT64\'s country instead of Iran. It follows the connection type you pick, so on a restricted line use it over HTTP/⁠2. The older WARP inside WARP is still in the list as Classic Gool.'**
   String get devNoteGoolBody;
 
   /// No description provided for @devNoteDismiss.
@@ -2410,13 +2926,13 @@ abstract class L10n {
   /// No description provided for @routingSocks.
   ///
   /// In en, this message translates to:
-  /// **'SOCKS5 only'**
+  /// **'Proxy only'**
   String get routingSocks;
 
   /// No description provided for @routingSocksDesc.
   ///
   /// In en, this message translates to:
-  /// **'Only apps you point at the local port go through the tunnel'**
+  /// **'Only apps you point at the local SOCKS5 or HTTP proxy go through the tunnel'**
   String get routingSocksDesc;
 
   /// No description provided for @routingSystem.
@@ -2446,7 +2962,7 @@ abstract class L10n {
   /// No description provided for @chipSocksOnly.
   ///
   /// In en, this message translates to:
-  /// **'SOCKS only'**
+  /// **'Proxy only'**
   String get chipSocksOnly;
 
   /// No description provided for @scannerOff.
@@ -2581,18 +3097,6 @@ abstract class L10n {
   /// **'Reach servers through CDN edges'**
   String get psiphonModeCdnDesc;
 
-  /// No description provided for @psiphonModeConduit.
-  ///
-  /// In en, this message translates to:
-  /// **'Conduit'**
-  String get psiphonModeConduit;
-
-  /// No description provided for @psiphonModeConduitDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Route through volunteer in-proxy peers'**
-  String get psiphonModeConduitDesc;
-
   /// No description provided for @psiphonModeAuto.
   ///
   /// In en, this message translates to:
@@ -2644,7 +3148,7 @@ abstract class L10n {
   /// No description provided for @psiphonCdnSniDesc.
   ///
   /// In en, this message translates to:
-  /// **'Domain names to present in TLS, one per line'**
+  /// **'Names to present to your edge addresses, one per line. Used only with edge addresses'**
   String get psiphonCdnSniDesc;
 
   /// No description provided for @psiphonCdnSets.
@@ -2719,77 +3223,11 @@ abstract class L10n {
   /// **'Psiphon data could not be cleared'**
   String get psiphonDataNotCleared;
 
-  /// No description provided for @psiphonConduitPeers.
-  ///
-  /// In en, this message translates to:
-  /// **'Peers'**
-  String get psiphonConduitPeers;
-
-  /// No description provided for @psiphonConduitPeersAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic'**
-  String get psiphonConduitPeersAuto;
-
-  /// No description provided for @psiphonConduitPeersAutoDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Prefer private peers, fall back to public ones'**
-  String get psiphonConduitPeersAutoDesc;
-
-  /// No description provided for @psiphonConduitPeersPrivate.
-  ///
-  /// In en, this message translates to:
-  /// **'Private only'**
-  String get psiphonConduitPeersPrivate;
-
-  /// No description provided for @psiphonConduitPeersPrivateDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Only peers paired with this build'**
-  String get psiphonConduitPeersPrivateDesc;
-
-  /// No description provided for @psiphonConduitPeersPublic.
-  ///
-  /// In en, this message translates to:
-  /// **'Public only'**
-  String get psiphonConduitPeersPublic;
-
-  /// No description provided for @psiphonConduitPeersPublicDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Only volunteer peers open to everyone'**
-  String get psiphonConduitPeersPublicDesc;
-
-  /// No description provided for @psiphonRejectCensoredPeers.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip censored regions'**
-  String get psiphonRejectCensoredPeers;
-
-  /// No description provided for @psiphonRejectCensoredPeersDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Refuse peers hosted in heavily censored countries'**
-  String get psiphonRejectCensoredPeersDesc;
-
   /// No description provided for @psiphonUnprovisioned.
   ///
   /// In en, this message translates to:
   /// **'This build carries no Psiphon credentials, so the Psiphon core cannot connect'**
   String get psiphonUnprovisioned;
-
-  /// No description provided for @psiphonConduitUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This build embeds no conduit credentials, so conduit mode cannot connect'**
-  String get psiphonConduitUnavailable;
-
-  /// No description provided for @psiphonCountryIgnoredOnConduit.
-  ///
-  /// In en, this message translates to:
-  /// **'Conduit reaches the network through volunteer peers, so the country is chosen for you'**
-  String get psiphonCountryIgnoredOnConduit;
 
   /// No description provided for @psiphonNotAvailable.
   ///
@@ -2836,7 +3274,7 @@ abstract class L10n {
   /// No description provided for @protocolRunsAsMasque.
   ///
   /// In en, this message translates to:
-  /// **'With {engine} → WARP, WARP is reached over HTTP/2, so this protocol connects as MASQUE'**
+  /// **'With {engine} → WARP, WARP is reached over HTTP/⁠2, so this protocol connects as MASQUE'**
   String protocolRunsAsMasque(String engine);
 
   /// No description provided for @placeOff.
@@ -2902,7 +3340,7 @@ abstract class L10n {
   /// No description provided for @psiphonDetails.
   ///
   /// In en, this message translates to:
-  /// **'Psiphon options'**
+  /// **'Psiphon settings'**
   String get psiphonDetails;
 
   /// No description provided for @scanVerified.
@@ -2970,6 +3408,36 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'BridgeDB only'**
   String get torRelaysOff;
+
+  /// No description provided for @torRelayPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay ports'**
+  String get torRelayPorts;
+
+  /// No description provided for @torRelayPortsWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web ports'**
+  String get torRelayPortsWeb;
+
+  /// No description provided for @torRelayPortsWebDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only relays on 80 and 443, the ports strict firewalls tend to leave open'**
+  String get torRelayPortsWebDesc;
+
+  /// No description provided for @torRelayPortsAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any port'**
+  String get torRelayPortsAny;
+
+  /// No description provided for @torRelayPortsAnyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every relay, whatever port it is on'**
+  String get torRelayPortsAnyDesc;
 
   /// No description provided for @torBridges.
   ///
@@ -3090,6 +3558,654 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Mode'**
   String get activeModeLabel;
+
+  /// No description provided for @apiSni.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP API server name'**
+  String get apiSni;
+
+  /// No description provided for @apiSniDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The name the ClientHello of the WARP API calls sends; with ECH, the name inside the encrypted hello. Empty means the API name. Cloudflare refuses a server name that differs from the API name'**
+  String get apiSniDesc;
+
+  /// No description provided for @copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copied;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @coreCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Aether command'**
+  String get coreCommand;
+
+  /// No description provided for @coreCommandDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Built from your settings. Edit it to run a command of your own; your settings then stop changing it, except ports, routing and DNS, which still come from the app'**
+  String get coreCommandDesc;
+
+  /// No description provided for @coreCommandEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own command runs; changes to the settings do not reach it'**
+  String get coreCommandEdited;
+
+  /// No description provided for @coreCommandEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the core\'s options after aether'**
+  String get coreCommandEmpty;
+
+  /// No description provided for @coreCommandHttpProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep --http-proxy {address}; the app finds the exit country through it'**
+  String coreCommandHttpProxy(String address);
+
+  /// No description provided for @coreCommandListener.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep --bind {address}; the app connects to the core there'**
+  String coreCommandListener(String address);
+
+  /// No description provided for @coreCommandQuotes.
+  ///
+  /// In en, this message translates to:
+  /// **'A quotation mark is left open'**
+  String get coreCommandQuotes;
+
+  /// No description provided for @coreCommandRowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'See the exact command the app runs, or write your own'**
+  String get coreCommandRowDesc;
+
+  /// No description provided for @coreCommandStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Your command no longer matches the app\'s ports, so the command built from the settings runs instead'**
+  String get coreCommandStale;
+
+  /// No description provided for @coreCommandUseSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the settings'**
+  String get coreCommandUseSettings;
+
+  /// No description provided for @errorApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App error'**
+  String get errorApp;
+
+  /// No description provided for @errorsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear errors'**
+  String get errorsClear;
+
+  /// No description provided for @errorsClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove every saved error?'**
+  String get errorsClearConfirm;
+
+  /// No description provided for @errorsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'App errors and tunnel stops are kept here, even after the app closes'**
+  String get errorsDesc;
+
+  /// No description provided for @errorsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has gone wrong so far'**
+  String get errorsEmpty;
+
+  /// No description provided for @errorsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
+  String get errorsTab;
+
+  /// No description provided for @errorTunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnel stopped'**
+  String get errorTunnel;
+
+  /// No description provided for @fingerprintChrome120.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome 120'**
+  String get fingerprintChrome120;
+
+  /// No description provided for @fingerprintChrome120Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome before post-quantum keys: a smaller hello that fits in one packet'**
+  String get fingerprintChrome120Desc;
+
+  /// No description provided for @fingerprintChromeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome as it ships today, with post-quantum key exchange'**
+  String get fingerprintChromeDesc;
+
+  /// No description provided for @fingerprintFirefoxDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Firefox\'s hello, without GREASE'**
+  String get fingerprintFirefoxDesc;
+
+  /// No description provided for @fingerprintGoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The TLS of programs written in Go'**
+  String get fingerprintGoDesc;
+
+  /// No description provided for @fingerprintSemiPythonDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Close to Python\'s TLS, as scripts and tools send it'**
+  String get fingerprintSemiPythonDesc;
+
+  /// No description provided for @fragmentDelayDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Milliseconds between pieces: a number or a range, from 0 to 1000. Default: 2 to 10'**
+  String get fragmentDelayDesc;
+
+  /// No description provided for @fragmentDelayRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a number or a range such as 2-10, from 0 to 1000'**
+  String get fragmentDelayRefusal;
+
+  /// No description provided for @fragmentSizeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bytes in each piece: a number or a range, from 1 to 4096. Default: 8 to 16'**
+  String get fragmentSizeDesc;
+
+  /// No description provided for @fragmentSizeRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a number or a range such as 16-32, from 1 to 4096'**
+  String get fragmentSizeRefusal;
+
+  /// No description provided for @gatewayServerNameMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The gateways answered only to {name}, so it now comes first among the MASQUE server names.'**
+  String gatewayServerNameMoved(String name);
+
+  /// No description provided for @keyGoolHop.
+  ///
+  /// In en, this message translates to:
+  /// **'WireGuard inside MASQUE'**
+  String get keyGoolHop;
+
+  /// No description provided for @keyIdentityLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}: device {device}, IPv4 {ipv4}, IPv6 {ipv6}'**
+  String keyIdentityLine(String kind, String device, String ipv4, String ipv6);
+
+  /// No description provided for @keyInnerHop.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, inner hop'**
+  String keyInnerHop(String kind);
+
+  /// No description provided for @logFilterErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors only'**
+  String get logFilterErrors;
+
+  /// No description provided for @logFilterEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'All levels'**
+  String get logFilterEverything;
+
+  /// No description provided for @logFilterInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info and above'**
+  String get logFilterInfo;
+
+  /// No description provided for @logFilterLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines to show'**
+  String get logFilterLevel;
+
+  /// No description provided for @logFilterWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings and errors'**
+  String get logFilterWarnings;
+
+  /// No description provided for @logHideAddresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide addresses'**
+  String get logHideAddresses;
+
+  /// No description provided for @logHideAddressesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Masks IP addresses, emails and device details on screen and in what you copy or share'**
+  String get logHideAddressesDesc;
+
+  /// No description provided for @logJumpLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest line'**
+  String get logJumpLatest;
+
+  /// No description provided for @logJumpTop.
+  ///
+  /// In en, this message translates to:
+  /// **'First line'**
+  String get logJumpTop;
+
+  /// No description provided for @logLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines kept'**
+  String get logLimit;
+
+  /// No description provided for @logLimitAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic ({count})'**
+  String logLimitAuto(int count);
+
+  /// No description provided for @logLimitCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} lines'**
+  String logLimitCount(int count);
+
+  /// No description provided for @logLimitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Older lines are dropped past this number. Automatic keeps fewer on devices with little memory'**
+  String get logLimitDesc;
+
+  /// No description provided for @logLineCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Line copied'**
+  String get logLineCopied;
+
+  /// No description provided for @logNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be saved'**
+  String get logNotSaved;
+
+  /// No description provided for @logOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Log options'**
+  String get logOptions;
+
+  /// No description provided for @logSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to file'**
+  String get logSave;
+
+  /// No description provided for @logSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {path}'**
+  String logSaved(String path);
+
+  /// No description provided for @logsClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove every log line, including the ones kept on the device?'**
+  String get logsClearConfirm;
+
+  /// No description provided for @logShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get logShare;
+
+  /// No description provided for @logsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No line matches the filters'**
+  String get logsNoMatch;
+
+  /// No description provided for @logSourceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get logSourceAll;
+
+  /// No description provided for @logSourceApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get logSourceApp;
+
+  /// No description provided for @logSourceCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core'**
+  String get logSourceCore;
+
+  /// No description provided for @logSourceTunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnel'**
+  String get logSourceTunnel;
+
+  /// No description provided for @logTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get logTime;
+
+  /// No description provided for @logTimeFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full date and time'**
+  String get logTimeFull;
+
+  /// No description provided for @logTimeHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get logTimeHidden;
+
+  /// No description provided for @logTimeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock time'**
+  String get logTimeShort;
+
+  /// No description provided for @masqueSniRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write domain names such as www.cloudflare.com, separated by commas'**
+  String get masqueSniRefusal;
+
+  /// No description provided for @ownValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own…'**
+  String get ownValue;
+
+  /// No description provided for @psiphonHelperDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon in {country} only makes the handshake. These settings apply to it; the exit follows the handshake setting'**
+  String psiphonHelperDesc(String country);
+
+  /// No description provided for @psiphonHelperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon for the handshake'**
+  String get psiphonHelperTitle;
+
+  /// No description provided for @psiphonTactics.
+  ///
+  /// In en, this message translates to:
+  /// **'Tactics'**
+  String get psiphonTactics;
+
+  /// No description provided for @psiphonTacticsAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The core\'s choice: off, since Psiphon runs behind it here'**
+  String get psiphonTacticsAutoDesc;
+
+  /// No description provided for @psiphonTacticsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings Psiphon fetches for your network before it connects'**
+  String get psiphonTacticsDesc;
+
+  /// No description provided for @psiphonTacticsOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect with Psiphon\'s built-in settings only'**
+  String get psiphonTacticsOffDesc;
+
+  /// No description provided for @psiphonTacticsOnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch them first; this can help on a heavily filtered network but takes longer'**
+  String get psiphonTacticsOnDesc;
+
+  /// No description provided for @tlsDetailsPresetNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These are the values of {name}. Change any of them and the fingerprint becomes Custom.'**
+  String tlsDetailsPresetNote(String name);
+
+  /// No description provided for @valueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get valueOn;
+
+  /// No description provided for @secondsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String secondsValue(int seconds);
+
+  /// No description provided for @versionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get versionMissing;
+
+  /// No description provided for @sectionXray.
+  ///
+  /// In en, this message translates to:
+  /// **'Xray'**
+  String get sectionXray;
+
+  /// No description provided for @sectionConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get sectionConnection;
+
+  /// No description provided for @connectionMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection method'**
+  String get connectionMethod;
+
+  /// No description provided for @methodWarpDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare WARP through the Aether core. You can combine it with Psiphon or Tor'**
+  String get methodWarpDesc;
+
+  /// No description provided for @methodXrayDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own VLESS, VMess, Trojan or Shadowsocks server, from a share link'**
+  String get methodXrayDesc;
+
+  /// No description provided for @methodNeedsDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect first to change it'**
+  String get methodNeedsDisconnect;
+
+  /// No description provided for @warpSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP settings'**
+  String get warpSettings;
+
+  /// No description provided for @torSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor settings'**
+  String get torSettings;
+
+  /// No description provided for @xraySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Xray settings'**
+  String get xraySettings;
+
+  /// No description provided for @sectionChain.
+  ///
+  /// In en, this message translates to:
+  /// **'With Psiphon and Tor'**
+  String get sectionChain;
+
+  /// No description provided for @sectionAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get sectionAccount;
+
+  /// No description provided for @sectionRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic'**
+  String get sectionRouting;
+
+  /// No description provided for @xrayServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get xrayServer;
+
+  /// No description provided for @xrayServerUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get xrayServerUnset;
+
+  /// No description provided for @xrayServerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a vless, vmess, trojan or ss link'**
+  String get xrayServerDesc;
+
+  /// No description provided for @xrayLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import share link'**
+  String get xrayLinkTitle;
+
+  /// No description provided for @xrayLinkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'vless://, vmess://, trojan:// or ss://'**
+  String get xrayLinkHint;
+
+  /// No description provided for @xrayLinkInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This link could not be read'**
+  String get xrayLinkInvalid;
+
+  /// No description provided for @xrayLinkEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a share link to use Xray'**
+  String get xrayLinkEmpty;
+
+  /// No description provided for @dialMode.
+  ///
+  /// In en, this message translates to:
+  /// **'dialMode'**
+  String get dialMode;
+
+  /// No description provided for @dialModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'What Xray does to the first packets of each connection, to get past filtering'**
+  String get dialModeDesc;
+
+  /// No description provided for @dialModeOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The first packets go out as they are'**
+  String get dialModeOffDesc;
+
+  /// No description provided for @dialModeOobDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds an urgent byte to the first packet'**
+  String get dialModeOobDesc;
+
+  /// No description provided for @dialModeOobTwoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds an urgent byte to each of the first two packets'**
+  String get dialModeOobTwoDesc;
+
+  /// No description provided for @dialModeTtlDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the first packet with TTL 10'**
+  String get dialModeTtlDesc;
+
+  /// No description provided for @dialModeDecoyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends a decoy ClientHello for {name} first. It dies before the server and the real one follows; the TTL is measured for each server'**
+  String dialModeDecoyDesc(String name);
+
+  /// No description provided for @dialModeOwnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One option or several separated by ;, such as oob.0,0 or Decoy222.auto.hcaptcha.com'**
+  String get dialModeOwnDesc;
+
+  /// No description provided for @dialModeRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Write oob.N, ttl.N or Decoy222.…, separated by ;'**
+  String get dialModeRefusal;
+
+  /// No description provided for @kernelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel'**
+  String get kernelTitle;
+
+  /// No description provided for @kernelDecoySupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux {version}: Decoy222 works on this device'**
+  String kernelDecoySupported(String version);
+
+  /// No description provided for @kernelDecoyUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux {version}: Decoy222 needs 4.19 or newer to work reliably on this device'**
+  String kernelDecoyUnsupported(String version);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

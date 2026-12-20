@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -51,6 +52,9 @@ class L10nEn extends L10n {
 
   @override
   String get stateValidating => 'Validating tunnel';
+
+  @override
+  String get stateReconnecting => 'Reconnecting';
 
   @override
   String get stateConnected => 'Connected';
@@ -111,6 +115,13 @@ class L10nEn extends L10n {
 
   @override
   String get themeLight => 'Light';
+
+  @override
+  String get themeBlack => 'Black';
+
+  @override
+  String get themeBlackDesc =>
+      'Pure black, easier on OLED screens and their battery';
 
   @override
   String get themeSystem => 'System';
@@ -291,7 +302,7 @@ class L10nEn extends L10n {
 
   @override
   String get protocolMasqueDesc =>
-      'Modern QUIC/HTTP-3 transport, best on healthy networks';
+      'Modern QUIC/⁠HTTP-⁠3 transport, best on healthy networks';
 
   @override
   String get protocolWireGuard => 'WireGuard';
@@ -322,18 +333,120 @@ class L10nEn extends L10n {
   String get transport => 'Connection type';
 
   @override
-  String get transportH3 => 'HTTP/3 over QUIC';
+  String get transportH3 => 'HTTP/⁠3 over QUIC';
 
   @override
   String get transportH3Desc =>
       'Faster, but your network has to leave UDP open';
 
   @override
-  String get transportH2 => 'HTTP/2 over TCP';
+  String get transportH2 => 'HTTP/⁠2 over TCP';
 
   @override
   String get transportH2Desc =>
       'Looks like an ordinary website. Pick this when UDP is blocked';
+
+  @override
+  String get quicOpener => 'HTTP/⁠3 opener';
+
+  @override
+  String get quicOpenerDesc =>
+      'What goes ahead of every HTTP/⁠3 handshake. Some networks cut a UDP flow they do not recognise and let one through that starts like a call';
+
+  @override
+  String get quicOpenerAuto => 'Automatic';
+
+  @override
+  String get quicOpenerAutoDesc =>
+      'Both a STUN request and a QUIC v2 packet; a scan keeps whichever gets an answer';
+
+  @override
+  String get quicOpenerStun => 'STUN';
+
+  @override
+  String get quicOpenerStunDesc =>
+      'Start every handshake like a voice or video call';
+
+  @override
+  String get quicOpenerQuicV2 => 'QUIC v2';
+
+  @override
+  String get quicOpenerQuicV2Desc =>
+      'Send first a QUIC version 2 packet the gateway answers';
+
+  @override
+  String get quicOpenerOff => 'Off';
+
+  @override
+  String get quicOpenerOffDesc => 'Nothing goes ahead of the handshake';
+
+  @override
+  String get handshakeVia => 'Handshake abroad';
+
+  @override
+  String get handshakeViaDesc =>
+      'The HTTP/⁠3 handshake goes through a helper in another country, then the connection moves to your own line at full speed. The exit stays in the helper\'s country';
+
+  @override
+  String get handshakeViaOffDesc => 'The handshake goes from your own line';
+
+  @override
+  String get handshakeViaCountry => 'Psiphon in a country';
+
+  @override
+  String get handshakeViaCountryDesc =>
+      'Psiphon starts in the country you pick and makes only the handshake. From Iran, DE reaches the same Cloudflare edge';
+
+  @override
+  String get handshakeViaProxy => 'A proxy of your own';
+
+  @override
+  String get handshakeViaProxyDesc =>
+      'A socks5:// or http:// proxy abroad makes the handshake';
+
+  @override
+  String get handshakeViaIdle =>
+      'Works only with MASQUE over HTTP/⁠3 and IPv4, without Psiphon or Tor before WARP; it stays off until then';
+
+  @override
+  String get handshakeViaUpstream =>
+      'A proxy helper does not go with dialling out through a proxy; pick a country instead';
+
+  @override
+  String get proxyUrlRefusal =>
+      'Write a proxy address such as socks5://127.0.0.1:1080 or http://host:8080';
+
+  @override
+  String get nat64 => 'Gool exit (NAT64)';
+
+  @override
+  String get nat64Desc =>
+      'Gool dials its WireGuard hop through a public NAT64, so Cloudflare puts the exit in that NAT64\'s country';
+
+  @override
+  String get nat64AutoDesc =>
+      'The Netherlands, Britain, Finland or the United States, whichever answers';
+
+  @override
+  String get nat64OffDesc =>
+      'Dial directly; the exit stays in your own country';
+
+  @override
+  String get nat64Country => 'One country';
+
+  @override
+  String get nat64CountryDesc => 'Only the NAT64s of the country you pick';
+
+  @override
+  String get customList => 'Your own list';
+
+  @override
+  String get nat64CustomDesc =>
+      'Country codes or /96 prefixes of your own, separated by commas';
+
+  @override
+  String get nat64Refusal =>
+      'Write NL, GB, FI, US or /96 prefixes, separated by commas';
 
   @override
   String get scanMode => 'Scan mode';
@@ -407,6 +520,11 @@ class L10nEn extends L10n {
   String get socksPortDesc => 'Local port the core listens on';
 
   @override
+  String proxyPortsDesc(String http) {
+    return 'SOCKS5 listens on this port, and the HTTP proxy on $http';
+  }
+
+  @override
   String get allowLan => 'Allow LAN access';
 
   @override
@@ -467,7 +585,7 @@ class L10nEn extends L10n {
 
   @override
   String get fragmentDesc =>
-      'Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/2';
+      'Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/⁠2';
 
   @override
   String get logLevel => 'Log level';
@@ -594,6 +712,12 @@ class L10nEn extends L10n {
   String get save => 'Save';
 
   @override
+  String get valueOff => 'Off';
+
+  @override
+  String get valueDefault => 'Default';
+
+  @override
   String get copyLogs => 'Copy logs';
 
   @override
@@ -651,18 +775,6 @@ class L10nEn extends L10n {
 
   @override
   String get sectionReliability => 'Reliability';
-
-  @override
-  String get wgEndpoint => 'WireGuard server';
-
-  @override
-  String get wgEndpointDesc => 'Leave empty and it will pick one';
-
-  @override
-  String get h2Endpoint => 'HTTP/2 server';
-
-  @override
-  String get h2EndpointDesc => 'The server used in HTTP/2 mode';
 
   @override
   String get wiwSection => 'Classic Gool hops';
@@ -745,14 +857,19 @@ class L10nEn extends L10n {
   String get tlsGroups => 'TLS key groups';
 
   @override
-  String get tlsGroupsDesc => 'Key share groups offered during the handshake';
+  String get tlsGroupsDesc =>
+      'Groups offered for the key exchange, separated by colons';
+
+  @override
+  String get tlsGroupsRefusal =>
+      'Write group names separated by \':\', such as P-256:X25519';
 
   @override
   String get tlsFingerprint => 'TLS fingerprint';
 
   @override
   String get tlsFingerprintDesc =>
-      'Which client the TLS hello looks like, through its cipher suites and GREASE';
+      'Which browser or library the TLS hello copies: its suites, groups, signatures and extensions';
 
   @override
   String get fingerprintChrome => 'Chrome';
@@ -771,29 +888,36 @@ class L10nEn extends L10n {
 
   @override
   String get fingerprintCustomDesc =>
-      'Your own TLS 1.2 ciphers and GREASE setting below';
+      'Your own values, set in ClientHello details';
 
   @override
   String get masqueSni => 'MASQUE server name (SNI)';
 
   @override
   String get masqueSniDesc =>
-      'The name the MASQUE handshake shows your network. The one you pick is sent as it is on every connection';
+      'The name the MASQUE handshake shows your network, over HTTP/⁠3 and HTTP/⁠2 alike. A name you pick is sent as it is on every connection';
+
+  @override
+  String get masqueSniAuto => 'Automatic';
+
+  @override
+  String get masqueSniAutoDesc =>
+      'The default. Sends www.cloudflare.com first and, if the network blocks it, moves on to Cloudflare\'s other names and keeps the one that answers';
 
   @override
   String get masqueSniDefaultDesc =>
-      'The default. Looks like a visit to Cloudflare\'s own site';
+      'Always this name. Looks like a visit to Cloudflare\'s own site';
 
   @override
   String get masqueSniWarpDesc =>
       'What the official WARP app sends. Some networks block it';
 
   @override
-  String get masqueSniCustom => 'A name of your own';
+  String get masqueSniCustom => 'Names of your own';
 
   @override
   String get masqueSniCustomDesc =>
-      'Write any domain name; it is sent exactly as written';
+      'One name, or several separated by commas for the core to pick from. Sent exactly as written';
 
   @override
   String get serverNameRefusal =>
@@ -824,7 +948,7 @@ class L10nEn extends L10n {
 
   @override
   String get tlsCiphersDesc =>
-      'Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome\'s list. HTTP/3 offers TLS 1.3 alone';
+      'Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome\'s list. HTTP/⁠3 offers TLS 1.3 alone';
 
   @override
   String get tlsCiphersRefusal => 'Write cipher names separated by colons';
@@ -837,6 +961,157 @@ class L10nEn extends L10n {
       'Adds the random GREASE values Chrome sends, so the handshake looks like a browser. Turn it off only if a network drops it';
 
   @override
+  String get tlsVerify => 'Check certificates';
+
+  @override
+  String get tlsVerifyDesc =>
+      'Holds the MASQUE gateway to the certificates the core carries, and checks the WARP API and the ECH key lookup against the device\'s roots. Always on with an organization account';
+
+  @override
+  String get tlsInsecure => 'Skip root checks';
+
+  @override
+  String get tlsInsecureDesc =>
+      'The organization sign-in, the Tor bridge lists, the WARP API and the ECH key lookup are not checked against the device\'s roots. Only for a network that swaps certificates; the MASQUE gateway is not affected';
+
+  @override
+  String get tlsDetails => 'ClientHello details';
+
+  @override
+  String get tlsDetailsDesc =>
+      'Every value of the fingerprint, used in each TLS handshake the core makes';
+
+  @override
+  String get sectionTlsSuites => 'Suites and groups';
+
+  @override
+  String get sectionTlsExtensions => 'Extensions';
+
+  @override
+  String get tls13Ciphers => 'TLS 1.3 cipher suites';
+
+  @override
+  String get tls13CiphersDesc =>
+      'In order, separated by \':\', from TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384 and TLS_CHACHA20_POLY1305_SHA256. Left empty, Chrome\'s order';
+
+  @override
+  String get tls13CiphersRefusal =>
+      'Use only these three names, each once, separated by \':\'';
+
+  @override
+  String get tlsKeyShares => 'Key shares';
+
+  @override
+  String get tlsKeySharesDesc =>
+      'The groups that get a key share, each one of the TLS groups and in their order. Left empty, Chrome\'s choice';
+
+  @override
+  String get tlsKeySharesRefusal =>
+      'Pick from the TLS groups, in their order, each once';
+
+  @override
+  String get tlsSigalgs => 'Signature algorithms';
+
+  @override
+  String get tlsSigalgsDesc =>
+      'In order, BoringSSL\'s names separated by \':\', such as ecdsa_secp256r1_sha256. Left empty, Chrome\'s eight';
+
+  @override
+  String get tlsSigalgsRefusal => 'Write names separated by \':\', each once';
+
+  @override
+  String get tlsCertCompression => 'Certificate compression';
+
+  @override
+  String get tlsCertCompressionNoneDesc => 'None offered';
+
+  @override
+  String get tlsCertCompressionChromeDesc => 'As Chrome offers it';
+
+  @override
+  String get tlsCertCompressionFirefoxDesc => 'As Firefox offers it';
+
+  @override
+  String get tlsCertCompressionRefusal =>
+      'Pick from zlib, brotli and zstd, each once, separated by \':\'';
+
+  @override
+  String get tlsAlps => 'Application settings (ALPS)';
+
+  @override
+  String get tlsAlpsOffDesc => 'Not offered';
+
+  @override
+  String get tlsAlpsNew => 'New codepoint';
+
+  @override
+  String get tlsAlpsNewDesc => 'As Chrome sends it now';
+
+  @override
+  String get tlsAlpsOld => 'Old codepoint';
+
+  @override
+  String get tlsAlpsOldDesc => 'As Chrome 120 sent it';
+
+  @override
+  String get tlsServerPadding => 'Server padding';
+
+  @override
+  String get tlsServerPaddingDesc =>
+      'Bytes of padding asked of the server, from 0 to 65535; Chrome asks for 6000. Left empty, none';
+
+  @override
+  String get tlsTrustAnchors => 'Trust anchor IDs';
+
+  @override
+  String get tlsTrustAnchorsDesc =>
+      'Dotted IDs separated by \':\', such as 11129.9.1, as Chrome asks for its own. They change no certificate check';
+
+  @override
+  String get tlsTrustAnchorsRefusal =>
+      'Write dotted numbers separated by \':\', such as 11129.9.1';
+
+  @override
+  String get greaseSigalgs => 'GREASE in signature algorithms';
+
+  @override
+  String get greaseSigalgsDesc =>
+      'A GREASE value first among them, as Chrome puts it';
+
+  @override
+  String get echGrease => 'Decoy ECH';
+
+  @override
+  String get echGreaseDesc =>
+      'Sends an ECH extension that hides nothing when there is no ECH key, as Chrome and Firefox do';
+
+  @override
+  String get ocspStapling => 'Ask for OCSP';
+
+  @override
+  String get ocspStaplingDesc => 'The status_request extension Chrome sends';
+
+  @override
+  String get signedTimestamps => 'Ask for certificate timestamps';
+
+  @override
+  String get signedTimestampsDesc =>
+      'The signed_certificate_timestamp extension Chrome sends';
+
+  @override
+  String get sessionTicket => 'Session ticket';
+
+  @override
+  String get sessionTicketDesc => 'The session_ticket extension Chrome sends';
+
+  @override
+  String get shuffleExtensions => 'Shuffle extensions';
+
+  @override
+  String get shuffleExtensionsDesc =>
+      'A new order on every handshake, as Chrome; off keeps one order, as Firefox, Python and Go';
+
+  @override
   String get apiAddress => 'WARP API address';
 
   @override
@@ -846,6 +1121,20 @@ class L10nEn extends L10n {
   @override
   String get apiAddressRefusal =>
       'Enter an IP address or a domain, with an optional port such as 188.114.97.6:443';
+
+  @override
+  String get apiHost => 'WARP API name';
+
+  @override
+  String get apiHostDesc =>
+      'The host name of the calls that register and renew keys, also sent in their handshake. Left empty, api.devices.cloudflare.com, then api.cloudflareclient.com when it gets no answer';
+
+  @override
+  String get upstream => 'Dial out through a proxy';
+
+  @override
+  String get upstreamDesc =>
+      'A proxy already running on this device or your network that the core goes out through, such as socks5://127.0.0.1:1080. Psiphon and Tor use it too when no tunnel carries them';
 
   @override
   String get dataCheck => 'Check data really flows';
@@ -985,7 +1274,7 @@ class L10nEn extends L10n {
 
   @override
   String get mtuOptimizeTight =>
-      'The path is too narrow even for the MASQUE handshake. Try HTTP/2 or WireGuard if the tunnel will not come up.';
+      'The path is too narrow even for the MASQUE handshake. Try HTTP/⁠2 or WireGuard if the tunnel will not come up.';
 
   @override
   String get mtuOptimizeBusy =>
@@ -1026,10 +1315,21 @@ class L10nEn extends L10n {
   }
 
   @override
+  String numberRangeRefusal(String min, String max) {
+    return 'Enter a number from $min to $max';
+  }
+
+  @override
   String get dnsRefusal => 'Enter one or two IP addresses';
 
   @override
   String get settingsNeedReconnect => 'Reconnect for this to take effect';
+
+  @override
+  String get reconnectNeeded => 'Settings changed. Reconnect to use them.';
+
+  @override
+  String get reconnectAction => 'Reconnect';
 
   @override
   String get devNote => 'Read the developer note';
@@ -1042,14 +1342,14 @@ class L10nEn extends L10n {
 
   @override
   String get devNoteIntro =>
-      'On heavily filtered networks, and in Iran above all, MASQUE over HTTP/3 rarely stays up. HTTP/3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.';
+      'On heavily filtered networks, and in Iran above all, MASQUE over HTTP/⁠3 rarely stays up. HTTP/⁠3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.';
 
   @override
-  String get devNoteHttp2Title => 'Start with HTTP/2';
+  String get devNoteHttp2Title => 'Start with HTTP/⁠2';
 
   @override
   String get devNoteHttp2Body =>
-      'In Settings, set Connection type to HTTP/2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.';
+      'In WARP settings, set Connection type to HTTP/⁠2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.';
 
   @override
   String get devNoteWireGuardTitle => 'Or use WireGuard';
@@ -1063,7 +1363,7 @@ class L10nEn extends L10n {
 
   @override
   String get devNoteGoolBody =>
-      'Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP, so it comes out on a foreign address instead of an Iranian one. It follows the connection type you pick, so on a restricted line use it over HTTP/2. The older WARP inside WARP is still in the list as Classic Gool.';
+      'Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP through a public NAT64, so it comes out in that NAT64\'s country instead of Iran. It follows the connection type you pick, so on a restricted line use it over HTTP/⁠2. The older WARP inside WARP is still in the list as Classic Gool.';
 
   @override
   String get devNoteDismiss => 'Got it';
@@ -1278,11 +1578,11 @@ class L10nEn extends L10n {
   String get routingMode => 'Routing mode';
 
   @override
-  String get routingSocks => 'SOCKS5 only';
+  String get routingSocks => 'Proxy only';
 
   @override
   String get routingSocksDesc =>
-      'Only apps you point at the local port go through the tunnel';
+      'Only apps you point at the local SOCKS5 or HTTP proxy go through the tunnel';
 
   @override
   String get routingSystem => 'System proxy';
@@ -1299,7 +1599,7 @@ class L10nEn extends L10n {
   String get chipSystemProxy => 'System proxy';
 
   @override
-  String get chipSocksOnly => 'SOCKS only';
+  String get chipSocksOnly => 'Proxy only';
 
   @override
   String get scannerOff => 'Scanner off, your gateway is used directly';
@@ -1375,12 +1675,6 @@ class L10nEn extends L10n {
   String get psiphonModeCdnDesc => 'Reach servers through CDN edges';
 
   @override
-  String get psiphonModeConduit => 'Conduit';
-
-  @override
-  String get psiphonModeConduitDesc => 'Route through volunteer in-proxy peers';
-
-  @override
   String get psiphonModeAuto => 'Automatic';
 
   @override
@@ -1408,7 +1702,7 @@ class L10nEn extends L10n {
 
   @override
   String get psiphonCdnSniDesc =>
-      'Domain names to present in TLS, one per line';
+      'Names to present to your edge addresses, one per line. Used only with edge addresses';
 
   @override
   String get psiphonCdnSets => 'Built-in edge lists';
@@ -1452,47 +1746,8 @@ class L10nEn extends L10n {
   String get psiphonDataNotCleared => 'Psiphon data could not be cleared';
 
   @override
-  String get psiphonConduitPeers => 'Peers';
-
-  @override
-  String get psiphonConduitPeersAuto => 'Automatic';
-
-  @override
-  String get psiphonConduitPeersAutoDesc =>
-      'Prefer private peers, fall back to public ones';
-
-  @override
-  String get psiphonConduitPeersPrivate => 'Private only';
-
-  @override
-  String get psiphonConduitPeersPrivateDesc =>
-      'Only peers paired with this build';
-
-  @override
-  String get psiphonConduitPeersPublic => 'Public only';
-
-  @override
-  String get psiphonConduitPeersPublicDesc =>
-      'Only volunteer peers open to everyone';
-
-  @override
-  String get psiphonRejectCensoredPeers => 'Skip censored regions';
-
-  @override
-  String get psiphonRejectCensoredPeersDesc =>
-      'Refuse peers hosted in heavily censored countries';
-
-  @override
   String get psiphonUnprovisioned =>
       'This build carries no Psiphon credentials, so the Psiphon core cannot connect';
-
-  @override
-  String get psiphonConduitUnavailable =>
-      'This build embeds no conduit credentials, so conduit mode cannot connect';
-
-  @override
-  String get psiphonCountryIgnoredOnConduit =>
-      'Conduit reaches the network through volunteer peers, so the country is chosen for you';
 
   @override
   String get psiphonNotAvailable =>
@@ -1520,7 +1775,7 @@ class L10nEn extends L10n {
 
   @override
   String protocolRunsAsMasque(String engine) {
-    return 'With $engine → WARP, WARP is reached over HTTP/2, so this protocol connects as MASQUE';
+    return 'With $engine → WARP, WARP is reached over HTTP/⁠2, so this protocol connects as MASQUE';
   }
 
   @override
@@ -1556,7 +1811,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get psiphonDetails => 'Psiphon options';
+  String get psiphonDetails => 'Psiphon settings';
 
   @override
   String get scanVerified => 'Verified';
@@ -1594,6 +1849,22 @@ class L10nEn extends L10n {
 
   @override
   String get torRelaysOff => 'BridgeDB only';
+
+  @override
+  String get torRelayPorts => 'Relay ports';
+
+  @override
+  String get torRelayPortsWeb => 'Web ports';
+
+  @override
+  String get torRelayPortsWebDesc =>
+      'Only relays on 80 and 443, the ports strict firewalls tend to leave open';
+
+  @override
+  String get torRelayPortsAny => 'Any port';
+
+  @override
+  String get torRelayPortsAnyDesc => 'Every relay, whatever port it is on';
 
   @override
   String get torBridges => 'Bridges';
@@ -1665,4 +1936,395 @@ class L10nEn extends L10n {
 
   @override
   String get activeModeLabel => 'Mode';
+
+  @override
+  String get apiSni => 'WARP API server name';
+
+  @override
+  String get apiSniDesc =>
+      'The name the ClientHello of the WARP API calls sends; with ECH, the name inside the encrypted hello. Empty means the API name. Cloudflare refuses a server name that differs from the API name';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get coreCommand => 'Aether command';
+
+  @override
+  String get coreCommandDesc =>
+      'Built from your settings. Edit it to run a command of your own; your settings then stop changing it, except ports, routing and DNS, which still come from the app';
+
+  @override
+  String get coreCommandEdited =>
+      'Your own command runs; changes to the settings do not reach it';
+
+  @override
+  String get coreCommandEmpty => 'Write the core\'s options after aether';
+
+  @override
+  String coreCommandHttpProxy(String address) {
+    return 'Keep --http-proxy $address; the app finds the exit country through it';
+  }
+
+  @override
+  String coreCommandListener(String address) {
+    return 'Keep --bind $address; the app connects to the core there';
+  }
+
+  @override
+  String get coreCommandQuotes => 'A quotation mark is left open';
+
+  @override
+  String get coreCommandRowDesc =>
+      'See the exact command the app runs, or write your own';
+
+  @override
+  String get coreCommandStale =>
+      'Your command no longer matches the app\'s ports, so the command built from the settings runs instead';
+
+  @override
+  String get coreCommandUseSettings => 'Use the settings';
+
+  @override
+  String get errorApp => 'App error';
+
+  @override
+  String get errorsClear => 'Clear errors';
+
+  @override
+  String get errorsClearConfirm => 'Remove every saved error?';
+
+  @override
+  String get errorsDesc =>
+      'App errors and tunnel stops are kept here, even after the app closes';
+
+  @override
+  String get errorsEmpty => 'Nothing has gone wrong so far';
+
+  @override
+  String get errorsTab => 'Errors';
+
+  @override
+  String get errorTunnel => 'Tunnel stopped';
+
+  @override
+  String get fingerprintChrome120 => 'Chrome 120';
+
+  @override
+  String get fingerprintChrome120Desc =>
+      'Chrome before post-quantum keys: a smaller hello that fits in one packet';
+
+  @override
+  String get fingerprintChromeDesc =>
+      'Chrome as it ships today, with post-quantum key exchange';
+
+  @override
+  String get fingerprintFirefoxDesc => 'Firefox\'s hello, without GREASE';
+
+  @override
+  String get fingerprintGoDesc => 'The TLS of programs written in Go';
+
+  @override
+  String get fingerprintSemiPythonDesc =>
+      'Close to Python\'s TLS, as scripts and tools send it';
+
+  @override
+  String get fragmentDelayDesc =>
+      'Milliseconds between pieces: a number or a range, from 0 to 1000. Default: 2 to 10';
+
+  @override
+  String get fragmentDelayRefusal =>
+      'Write a number or a range such as 2-10, from 0 to 1000';
+
+  @override
+  String get fragmentSizeDesc =>
+      'Bytes in each piece: a number or a range, from 1 to 4096. Default: 8 to 16';
+
+  @override
+  String get fragmentSizeRefusal =>
+      'Write a number or a range such as 16-32, from 1 to 4096';
+
+  @override
+  String gatewayServerNameMoved(String name) {
+    return 'The gateways answered only to $name, so it now comes first among the MASQUE server names.';
+  }
+
+  @override
+  String get keyGoolHop => 'WireGuard inside MASQUE';
+
+  @override
+  String keyIdentityLine(String kind, String device, String ipv4, String ipv6) {
+    return '$kind: device $device, IPv4 $ipv4, IPv6 $ipv6';
+  }
+
+  @override
+  String keyInnerHop(String kind) {
+    return '$kind, inner hop';
+  }
+
+  @override
+  String get logFilterErrors => 'Errors only';
+
+  @override
+  String get logFilterEverything => 'All levels';
+
+  @override
+  String get logFilterInfo => 'Info and above';
+
+  @override
+  String get logFilterLevel => 'Lines to show';
+
+  @override
+  String get logFilterWarnings => 'Warnings and errors';
+
+  @override
+  String get logHideAddresses => 'Hide addresses';
+
+  @override
+  String get logHideAddressesDesc =>
+      'Masks IP addresses, emails and device details on screen and in what you copy or share';
+
+  @override
+  String get logJumpLatest => 'Latest line';
+
+  @override
+  String get logJumpTop => 'First line';
+
+  @override
+  String get logLimit => 'Lines kept';
+
+  @override
+  String logLimitAuto(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Automatic ($countString)';
+  }
+
+  @override
+  String logLimitCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString lines';
+  }
+
+  @override
+  String get logLimitDesc =>
+      'Older lines are dropped past this number. Automatic keeps fewer on devices with little memory';
+
+  @override
+  String get logLineCopied => 'Line copied';
+
+  @override
+  String get logNotSaved => 'The file could not be saved';
+
+  @override
+  String get logOptions => 'Log options';
+
+  @override
+  String get logSave => 'Save to file';
+
+  @override
+  String logSaved(String path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String get logsClearConfirm =>
+      'Remove every log line, including the ones kept on the device?';
+
+  @override
+  String get logShare => 'Share';
+
+  @override
+  String get logsNoMatch => 'No line matches the filters';
+
+  @override
+  String get logSourceAll => 'All';
+
+  @override
+  String get logSourceApp => 'App';
+
+  @override
+  String get logSourceCore => 'Core';
+
+  @override
+  String get logSourceTunnel => 'Tunnel';
+
+  @override
+  String get logTime => 'Time';
+
+  @override
+  String get logTimeFull => 'Full date and time';
+
+  @override
+  String get logTimeHidden => 'Hidden';
+
+  @override
+  String get logTimeShort => 'Clock time';
+
+  @override
+  String get masqueSniRefusal =>
+      'Write domain names such as www.cloudflare.com, separated by commas';
+
+  @override
+  String get ownValue => 'Your own…';
+
+  @override
+  String psiphonHelperDesc(String country) {
+    return 'Psiphon in $country only makes the handshake. These settings apply to it; the exit follows the handshake setting';
+  }
+
+  @override
+  String get psiphonHelperTitle => 'Psiphon for the handshake';
+
+  @override
+  String get psiphonTactics => 'Tactics';
+
+  @override
+  String get psiphonTacticsAutoDesc =>
+      'The core\'s choice: off, since Psiphon runs behind it here';
+
+  @override
+  String get psiphonTacticsDesc =>
+      'Settings Psiphon fetches for your network before it connects';
+
+  @override
+  String get psiphonTacticsOffDesc =>
+      'Connect with Psiphon\'s built-in settings only';
+
+  @override
+  String get psiphonTacticsOnDesc =>
+      'Fetch them first; this can help on a heavily filtered network but takes longer';
+
+  @override
+  String tlsDetailsPresetNote(String name) {
+    return 'These are the values of $name. Change any of them and the fingerprint becomes Custom.';
+  }
+
+  @override
+  String get valueOn => 'On';
+
+  @override
+  String secondsValue(int seconds) {
+    final intl.NumberFormat secondsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String secondsString = secondsNumberFormat.format(seconds);
+
+    return '$secondsString s';
+  }
+
+  @override
+  String get versionMissing => 'Not available';
+
+  @override
+  String get sectionXray => 'Xray';
+
+  @override
+  String get sectionConnection => 'Connection';
+
+  @override
+  String get connectionMethod => 'Connection method';
+
+  @override
+  String get methodWarpDesc =>
+      'Cloudflare WARP through the Aether core. You can combine it with Psiphon or Tor';
+
+  @override
+  String get methodXrayDesc =>
+      'Your own VLESS, VMess, Trojan or Shadowsocks server, from a share link';
+
+  @override
+  String get methodNeedsDisconnect => 'Disconnect first to change it';
+
+  @override
+  String get warpSettings => 'WARP settings';
+
+  @override
+  String get torSettings => 'Tor settings';
+
+  @override
+  String get xraySettings => 'Xray settings';
+
+  @override
+  String get sectionChain => 'With Psiphon and Tor';
+
+  @override
+  String get sectionAccount => 'Account';
+
+  @override
+  String get sectionRouting => 'Traffic';
+
+  @override
+  String get xrayServer => 'Server';
+
+  @override
+  String get xrayServerUnset => 'Not set';
+
+  @override
+  String get xrayServerDesc => 'Paste a vless, vmess, trojan or ss link';
+
+  @override
+  String get xrayLinkTitle => 'Import share link';
+
+  @override
+  String get xrayLinkHint => 'vless://, vmess://, trojan:// or ss://';
+
+  @override
+  String get xrayLinkInvalid => 'This link could not be read';
+
+  @override
+  String get xrayLinkEmpty => 'Paste a share link to use Xray';
+
+  @override
+  String get dialMode => 'dialMode';
+
+  @override
+  String get dialModeDesc =>
+      'What Xray does to the first packets of each connection, to get past filtering';
+
+  @override
+  String get dialModeOffDesc => 'The first packets go out as they are';
+
+  @override
+  String get dialModeOobDesc => 'Adds an urgent byte to the first packet';
+
+  @override
+  String get dialModeOobTwoDesc =>
+      'Adds an urgent byte to each of the first two packets';
+
+  @override
+  String get dialModeTtlDesc => 'Sends the first packet with TTL 10';
+
+  @override
+  String dialModeDecoyDesc(String name) {
+    return 'Sends a decoy ClientHello for $name first. It dies before the server and the real one follows; the TTL is measured for each server';
+  }
+
+  @override
+  String get dialModeOwnDesc =>
+      'One option or several separated by ;, such as oob.0,0 or Decoy222.auto.hcaptcha.com';
+
+  @override
+  String get dialModeRefusal =>
+      'Write oob.N, ttl.N or Decoy222.…, separated by ;';
+
+  @override
+  String get kernelTitle => 'Kernel';
+
+  @override
+  String kernelDecoySupported(String version) {
+    return 'Linux $version: Decoy222 works on this device';
+  }
+
+  @override
+  String kernelDecoyUnsupported(String version) {
+    return 'Linux $version: Decoy222 needs 4.19 or newer to work reliably on this device';
+  }
 }

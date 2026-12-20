@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -14,6 +14,7 @@ class FlagIcon extends StatelessWidget {
     'au',
     'az',
     'be',
+    'bg',
     'ca',
     'ch',
     'cz',
@@ -26,6 +27,7 @@ class FlagIcon extends StatelessWidget {
     'gb',
     'hr',
     'hu',
+    'ie',
     'in',
     'ir',
     'it',

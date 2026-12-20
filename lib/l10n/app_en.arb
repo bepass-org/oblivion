@@ -14,6 +14,7 @@
   "stateDisconnected": "Not connected",
   "stateConnecting": "Connecting",
   "stateValidating": "Validating tunnel",
+  "stateReconnecting": "Reconnecting",
   "stateConnected": "Connected",
   "stateDisconnecting": "Disconnecting",
   "stateFailed": "Connection failed",
@@ -34,6 +35,8 @@
   "theme": "Theme",
   "themeDark": "Dark",
   "themeLight": "Light",
+  "themeBlack": "Black",
+  "themeBlackDesc": "Pure black, easier on OLED screens and their battery",
   "themeSystem": "System",
   "sectionCore": "Core",
   "sectionNetwork": "Network",
@@ -100,7 +103,7 @@
   "ruleHint": "One address per line. A site name, an IP address or a port number all work.",
   "sectionApp": "App",
   "protocolMasque": "MASQUE",
-  "protocolMasqueDesc": "Modern QUIC/HTTP-3 transport, best on healthy networks",
+  "protocolMasqueDesc": "Modern QUIC/⁠HTTP-⁠3 transport, best on healthy networks",
   "protocolWireGuard": "WireGuard",
   "protocolWireGuardDesc": "Classic WARP tunnel, lowest overhead",
   "protocolGool": "Gool (WireGuard over MASQUE)",
@@ -110,10 +113,39 @@
   "protocolGoolShort": "Gool",
   "protocolGoolClassicShort": "Classic Gool",
   "transport": "Connection type",
-  "transportH3": "HTTP/3 over QUIC",
+  "transportH3": "HTTP/⁠3 over QUIC",
   "transportH3Desc": "Faster, but your network has to leave UDP open",
-  "transportH2": "HTTP/2 over TCP",
+  "transportH2": "HTTP/⁠2 over TCP",
   "transportH2Desc": "Looks like an ordinary website. Pick this when UDP is blocked",
+  "quicOpener": "HTTP/⁠3 opener",
+  "quicOpenerDesc": "What goes ahead of every HTTP/⁠3 handshake. Some networks cut a UDP flow they do not recognise and let one through that starts like a call",
+  "quicOpenerAuto": "Automatic",
+  "quicOpenerAutoDesc": "Both a STUN request and a QUIC v2 packet; a scan keeps whichever gets an answer",
+  "quicOpenerStun": "STUN",
+  "quicOpenerStunDesc": "Start every handshake like a voice or video call",
+  "quicOpenerQuicV2": "QUIC v2",
+  "quicOpenerQuicV2Desc": "Send first a QUIC version 2 packet the gateway answers",
+  "quicOpenerOff": "Off",
+  "quicOpenerOffDesc": "Nothing goes ahead of the handshake",
+  "handshakeVia": "Handshake abroad",
+  "handshakeViaDesc": "The HTTP/⁠3 handshake goes through a helper in another country, then the connection moves to your own line at full speed. The exit stays in the helper's country",
+  "handshakeViaOffDesc": "The handshake goes from your own line",
+  "handshakeViaCountry": "Psiphon in a country",
+  "handshakeViaCountryDesc": "Psiphon starts in the country you pick and makes only the handshake. From Iran, DE reaches the same Cloudflare edge",
+  "handshakeViaProxy": "A proxy of your own",
+  "handshakeViaProxyDesc": "A socks5:// or http:// proxy abroad makes the handshake",
+  "handshakeViaIdle": "Works only with MASQUE over HTTP/⁠3 and IPv4, without Psiphon or Tor before WARP; it stays off until then",
+  "handshakeViaUpstream": "A proxy helper does not go with dialling out through a proxy; pick a country instead",
+  "proxyUrlRefusal": "Write a proxy address such as socks5://127.0.0.1:1080 or http://host:8080",
+  "nat64": "Gool exit (NAT64)",
+  "nat64Desc": "Gool dials its WireGuard hop through a public NAT64, so Cloudflare puts the exit in that NAT64's country",
+  "nat64AutoDesc": "The Netherlands, Britain, Finland or the United States, whichever answers",
+  "nat64OffDesc": "Dial directly; the exit stays in your own country",
+  "nat64Country": "One country",
+  "nat64CountryDesc": "Only the NAT64s of the country you pick",
+  "customList": "Your own list",
+  "nat64CustomDesc": "Country codes or /96 prefixes of your own, separated by commas",
+  "nat64Refusal": "Write NL, GB, FI, US or /96 prefixes, separated by commas",
   "scanMode": "Scan mode",
   "scanTurbo": "Turbo",
   "scanTurboDesc": "Fast, takes the first working gateway",
@@ -137,6 +169,14 @@
   "ipDual": "IPv4 + IPv6",
   "socksPort": "SOCKS5 port",
   "socksPortDesc": "Local port the core listens on",
+  "proxyPortsDesc": "SOCKS5 listens on this port, and the HTTP proxy on {http}",
+  "@proxyPortsDesc": {
+    "placeholders": {
+      "http": {
+        "type": "String"
+      }
+    }
+  },
   "allowLan": "Allow LAN access",
   "allowLanDesc": "Let other devices on your network use this proxy",
   "proxyOnly": "Proxy only mode",
@@ -162,7 +202,7 @@
   "showSystemApps": "Show system apps",
   "searchApps": "Search apps",
   "fragment": "Send in pieces",
-  "fragmentDesc": "Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/2",
+  "fragmentDesc": "Sends the TLS hello in pieces so filtering cannot read the server name: on the WARP API calls whatever the protocol, and on MASQUE over HTTP/⁠2",
   "logLevel": "Log level",
   "logLevelError": "Error",
   "logLevelWarn": "Warning",
@@ -202,6 +242,8 @@
   "cancel": "Cancel",
   "confirm": "Confirm",
   "save": "Save",
+  "valueOff": "Off",
+  "valueDefault": "Default",
   "copyLogs": "Copy logs",
   "clearLogs": "Clear logs",
   "logsEmpty": "No logs yet. Connect once and they will show up here.",
@@ -220,10 +262,6 @@
   "mapAttribution": "Map data by OpenStreetMap contributors",
   "sectionTls": "TLS and camouflage",
   "sectionReliability": "Reliability",
-  "wgEndpoint": "WireGuard server",
-  "wgEndpointDesc": "Leave empty and it will pick one",
-  "h2Endpoint": "HTTP/2 server",
-  "h2EndpointDesc": "The server used in HTTP/2 mode",
   "wiwSection": "Classic Gool hops",
   "wiwSectionDesc": "Hand the two hops over instead of waiting for a sweep.",
   "wiwOuter": "Outer hop",
@@ -247,21 +285,24 @@
   "fragmentDelay": "Fragment delay",
   "rangeHint": "A single number or a range such as 8-16",
   "tlsGroups": "TLS key groups",
-  "tlsGroupsDesc": "Key share groups offered during the handshake",
+  "tlsGroupsDesc": "Groups offered for the key exchange, separated by colons",
+  "tlsGroupsRefusal": "Write group names separated by ':', such as P-256:X25519",
   "tlsFingerprint": "TLS fingerprint",
-  "tlsFingerprintDesc": "Which client the TLS hello looks like, through its cipher suites and GREASE",
+  "tlsFingerprintDesc": "Which browser or library the TLS hello copies: its suites, groups, signatures and extensions",
   "fingerprintChrome": "Chrome",
   "fingerprintFirefox": "Firefox",
   "fingerprintSemiPython": "Python (close)",
   "fingerprintGo": "Go",
   "fingerprintCustom": "Custom",
-  "fingerprintCustomDesc": "Your own TLS 1.2 ciphers and GREASE setting below",
+  "fingerprintCustomDesc": "Your own values, set in ClientHello details",
   "masqueSni": "MASQUE server name (SNI)",
-  "masqueSniDesc": "The name the MASQUE handshake shows your network. The one you pick is sent as it is on every connection",
-  "masqueSniDefaultDesc": "The default. Looks like a visit to Cloudflare's own site",
+  "masqueSniDesc": "The name the MASQUE handshake shows your network, over HTTP/⁠3 and HTTP/⁠2 alike. A name you pick is sent as it is on every connection",
+  "masqueSniAuto": "Automatic",
+  "masqueSniAutoDesc": "The default. Sends www.cloudflare.com first and, if the network blocks it, moves on to Cloudflare's other names and keeps the one that answers",
+  "masqueSniDefaultDesc": "Always this name. Looks like a visit to Cloudflare's own site",
   "masqueSniWarpDesc": "What the official WARP app sends. Some networks block it",
-  "masqueSniCustom": "A name of your own",
-  "masqueSniCustomDesc": "Write any domain name; it is sent exactly as written",
+  "masqueSniCustom": "Names of your own",
+  "masqueSniCustomDesc": "One name, or several separated by commas for the core to pick from. Sent exactly as written",
   "serverNameRefusal": "Enter a domain name such as www.cloudflare.com, not an IP address",
   "echDns": "ECH key resolver",
   "echDnsDesc": "Where the ECH key is looked up: udp://ip, tcp://ip or a DNS-over-HTTPS https:// address, which may end in @address= and @sni=. Leave empty for udp://1.1.1.1",
@@ -270,13 +311,62 @@
   "echDomainDesc": "The domain whose ECH key is used. Leave empty for cloudflare-ech.com",
   "domainRefusal": "Enter a domain name",
   "tlsCiphers": "TLS 1.2 ciphers",
-  "tlsCiphersDesc": "Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome's list. HTTP/3 offers TLS 1.3 alone",
+  "tlsCiphersDesc": "Cipher suites offered after the TLS 1.3 ones, names separated by colons. Leave empty for Chrome's list. HTTP/⁠3 offers TLS 1.3 alone",
   "tlsCiphersRefusal": "Write cipher names separated by colons",
   "grease": "Send GREASE",
   "greaseDesc": "Adds the random GREASE values Chrome sends, so the handshake looks like a browser. Turn it off only if a network drops it",
+  "tlsVerify": "Check certificates",
+  "tlsVerifyDesc": "Holds the MASQUE gateway to the certificates the core carries, and checks the WARP API and the ECH key lookup against the device's roots. Always on with an organization account",
+  "tlsInsecure": "Skip root checks",
+  "tlsInsecureDesc": "The organization sign-in, the Tor bridge lists, the WARP API and the ECH key lookup are not checked against the device's roots. Only for a network that swaps certificates; the MASQUE gateway is not affected",
+  "tlsDetails": "ClientHello details",
+  "tlsDetailsDesc": "Every value of the fingerprint, used in each TLS handshake the core makes",
+  "sectionTlsSuites": "Suites and groups",
+  "sectionTlsExtensions": "Extensions",
+  "tls13Ciphers": "TLS 1.3 cipher suites",
+  "tls13CiphersDesc": "In order, separated by ':', from TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384 and TLS_CHACHA20_POLY1305_SHA256. Left empty, Chrome's order",
+  "tls13CiphersRefusal": "Use only these three names, each once, separated by ':'",
+  "tlsKeyShares": "Key shares",
+  "tlsKeySharesDesc": "The groups that get a key share, each one of the TLS groups and in their order. Left empty, Chrome's choice",
+  "tlsKeySharesRefusal": "Pick from the TLS groups, in their order, each once",
+  "tlsSigalgs": "Signature algorithms",
+  "tlsSigalgsDesc": "In order, BoringSSL's names separated by ':', such as ecdsa_secp256r1_sha256. Left empty, Chrome's eight",
+  "tlsSigalgsRefusal": "Write names separated by ':', each once",
+  "tlsCertCompression": "Certificate compression",
+  "tlsCertCompressionNoneDesc": "None offered",
+  "tlsCertCompressionChromeDesc": "As Chrome offers it",
+  "tlsCertCompressionFirefoxDesc": "As Firefox offers it",
+  "tlsCertCompressionRefusal": "Pick from zlib, brotli and zstd, each once, separated by ':'",
+  "tlsAlps": "Application settings (ALPS)",
+  "tlsAlpsOffDesc": "Not offered",
+  "tlsAlpsNew": "New codepoint",
+  "tlsAlpsNewDesc": "As Chrome sends it now",
+  "tlsAlpsOld": "Old codepoint",
+  "tlsAlpsOldDesc": "As Chrome 120 sent it",
+  "tlsServerPadding": "Server padding",
+  "tlsServerPaddingDesc": "Bytes of padding asked of the server, from 0 to 65535; Chrome asks for 6000. Left empty, none",
+  "tlsTrustAnchors": "Trust anchor IDs",
+  "tlsTrustAnchorsDesc": "Dotted IDs separated by ':', such as 11129.9.1, as Chrome asks for its own. They change no certificate check",
+  "tlsTrustAnchorsRefusal": "Write dotted numbers separated by ':', such as 11129.9.1",
+  "greaseSigalgs": "GREASE in signature algorithms",
+  "greaseSigalgsDesc": "A GREASE value first among them, as Chrome puts it",
+  "echGrease": "Decoy ECH",
+  "echGreaseDesc": "Sends an ECH extension that hides nothing when there is no ECH key, as Chrome and Firefox do",
+  "ocspStapling": "Ask for OCSP",
+  "ocspStaplingDesc": "The status_request extension Chrome sends",
+  "signedTimestamps": "Ask for certificate timestamps",
+  "signedTimestampsDesc": "The signed_certificate_timestamp extension Chrome sends",
+  "sessionTicket": "Session ticket",
+  "sessionTicketDesc": "The session_ticket extension Chrome sends",
+  "shuffleExtensions": "Shuffle extensions",
+  "shuffleExtensionsDesc": "A new order on every handshake, as Chrome; off keeps one order, as Firefox, Python and Go",
   "apiAddress": "WARP API address",
   "apiAddressDesc": "Where registration and key calls go: an IP address or a domain, with a port when it is not 443. The name api.cloudflareclient.com stays in the handshake. Leave empty to reach it directly",
   "apiAddressRefusal": "Enter an IP address or a domain, with an optional port such as 188.114.97.6:443",
+  "apiHost": "WARP API name",
+  "apiHostDesc": "The host name of the calls that register and renew keys, also sent in their handshake. Left empty, api.devices.cloudflare.com, then api.cloudflareclient.com when it gets no answer",
+  "upstream": "Dial out through a proxy",
+  "upstreamDesc": "A proxy already running on this device or your network that the core goes out through, such as socks5://127.0.0.1:1080. Psiphon and Tor use it too when no tunnel carries them",
   "dataCheck": "Check data really flows",
   "dataCheckDesc": "Do not say connected until real data has gone through",
   "validateSeconds": "Check timeout",
@@ -325,7 +415,7 @@
   "mtuOptimizeRetry": "Measure again",
   "mtuOptimizeUnchanged": "Your MTU is already the best value for this network",
   "mtuOptimizeNarrow": "This network only carries small packets, so the tunnel is set to match it",
-  "mtuOptimizeTight": "The path is too narrow even for the MASQUE handshake. Try HTTP/2 or WireGuard if the tunnel will not come up.",
+  "mtuOptimizeTight": "The path is too narrow even for the MASQUE handshake. Try HTTP/⁠2 or WireGuard if the tunnel will not come up.",
   "mtuOptimizeBusy": "Disconnect first, so the measurement sees your real network instead of the tunnel",
   "mtuOptimizeFailed": "The measurement did not finish",
   "mtuOptimizeFailedUnreachable": "No probe came back. The network may be blocking UDP, or you are offline.",
@@ -365,18 +455,31 @@
       }
     }
   },
+  "numberRangeRefusal": "Enter a number from {min} to {max}",
+  "@numberRangeRefusal": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
   "dnsRefusal": "Enter one or two IP addresses",
   "settingsNeedReconnect": "Reconnect for this to take effect",
+  "reconnectNeeded": "Settings changed. Reconnect to use them.",
+  "reconnectAction": "Reconnect",
   "devNote": "Read the developer note",
   "devNoteDesc": "How to pick a protocol on a restricted network",
   "devNoteTitle": "Note from the developer",
-  "devNoteIntro": "On heavily filtered networks, and in Iran above all, MASQUE over HTTP/3 rarely stays up. HTTP/3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.",
-  "devNoteHttp2Title": "Start with HTTP/2",
-  "devNoteHttp2Body": "In Settings, set Connection type to HTTP/2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.",
+  "devNoteIntro": "On heavily filtered networks, and in Iran above all, MASQUE over HTTP/⁠3 rarely stays up. HTTP/⁠3 rides on QUIC, and QUIC is UDP, which is the first thing those networks throttle or drop. If your line is restricted, do not start there.",
+  "devNoteHttp2Title": "Start with HTTP/⁠2",
+  "devNoteHttp2Body": "In WARP settings, set Connection type to HTTP/⁠2 over TCP. It looks like ordinary web traffic, and on a restricted line it is by far the steadiest choice.",
   "devNoteWireGuardTitle": "Or use WireGuard",
   "devNoteWireGuardBody": "Set Protocol to WireGuard. Mind the scanner: on Balanced the search takes a while, so give it time before you decide it failed. If you want a result quickly, set Scan mode to Turbo.",
   "devNoteGoolTitle": "Gool gives a foreign address",
-  "devNoteGoolBody": "Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP, so it comes out on a foreign address instead of an Iranian one. It follows the connection type you pick, so on a restricted line use it over HTTP/2. The older WARP inside WARP is still in the list as Classic Gool.",
+  "devNoteGoolBody": "Gool now carries WireGuard inside MASQUE. The WireGuard hop is dialled from inside WARP through a public NAT64, so it comes out in that NAT64's country instead of Iran. It follows the connection type you pick, so on a restricted line use it over HTTP/⁠2. The older WARP inside WARP is still in the list as Classic Gool.",
   "devNoteDismiss": "Got it",
   "tunnelDeviceState": "Device state",
   "tunnelDeviceEmbedded": "Embedded",
@@ -474,13 +577,13 @@
   "apply": "Apply",
   "geoUnavailable": "location could not be detected",
   "routingMode": "Routing mode",
-  "routingSocks": "SOCKS5 only",
-  "routingSocksDesc": "Only apps you point at the local port go through the tunnel",
+  "routingSocks": "Proxy only",
+  "routingSocksDesc": "Only apps you point at the local SOCKS5 or HTTP proxy go through the tunnel",
   "routingSystem": "System proxy",
   "routingSystemDesc": "Sets the desktop proxy for every app, no admin rights needed",
   "routingTunnelDesc": "Routes every packet of the device, needs administrator rights",
   "chipSystemProxy": "System proxy",
-  "chipSocksOnly": "SOCKS only",
+  "chipSocksOnly": "Proxy only",
   "scannerOff": "Scanner off, your gateway is used directly",
   "endpointManualHint": "Set a gateway to skip scanning entirely",
   "notificationChannelName": "Tunnel status",
@@ -503,8 +606,6 @@
   "psiphonMode": "Mode",
   "psiphonModeCdn": "CDN fronting",
   "psiphonModeCdnDesc": "Reach servers through CDN edges",
-  "psiphonModeConduit": "Conduit",
-  "psiphonModeConduitDesc": "Route through volunteer in-proxy peers",
   "psiphonModeAuto": "Automatic",
   "psiphonModeAutoDesc": "Let Psiphon pick any protocol it can reach",
   "psiphonModeDirect": "Direct",
@@ -513,7 +614,7 @@
   "psiphonCdnIps": "Edge addresses",
   "psiphonCdnIpsDesc": "Extra IPv4 addresses or CIDR ranges to scan, one per line",
   "psiphonCdnSni": "SNI names",
-  "psiphonCdnSniDesc": "Domain names to present in TLS, one per line",
+  "psiphonCdnSniDesc": "Names to present to your edge addresses, one per line. Used only with edge addresses",
   "psiphonCdnSets": "Built-in edge lists",
   "psiphonCdnSetsDesc": "Which of Psiphon's own CDN lists the fronting scan tries, after your own edge addresses. With none picked it tries every list, or only your addresses when you gave some",
   "psiphonCdnSetsAll": "All",
@@ -526,18 +627,7 @@
   "psiphonClearDataConfirm": "Psiphon will forget the servers and exit countries it has learned. Continue?",
   "psiphonDataCleared": "Psiphon data cleared",
   "psiphonDataNotCleared": "Psiphon data could not be cleared",
-  "psiphonConduitPeers": "Peers",
-  "psiphonConduitPeersAuto": "Automatic",
-  "psiphonConduitPeersAutoDesc": "Prefer private peers, fall back to public ones",
-  "psiphonConduitPeersPrivate": "Private only",
-  "psiphonConduitPeersPrivateDesc": "Only peers paired with this build",
-  "psiphonConduitPeersPublic": "Public only",
-  "psiphonConduitPeersPublicDesc": "Only volunteer peers open to everyone",
-  "psiphonRejectCensoredPeers": "Skip censored regions",
-  "psiphonRejectCensoredPeersDesc": "Refuse peers hosted in heavily censored countries",
   "psiphonUnprovisioned": "This build carries no Psiphon credentials, so the Psiphon core cannot connect",
-  "psiphonConduitUnavailable": "This build embeds no conduit credentials, so conduit mode cannot connect",
-  "psiphonCountryIgnoredOnConduit": "Conduit reaches the network through volunteer peers, so the country is chosen for you",
   "psiphonNotAvailable": "Psiphon settings apply only when the Psiphon core is selected",
   "fastFirstConnect": "Fast first connect",
   "fastFirstConnectDesc": "Try a plain connection first, then fall back to obfuscation",
@@ -545,7 +635,7 @@
   "protocolMimDesc": "Two MASQUE hops, for an exit address in a different range",
   "sectionWarp": "WARP",
   "masqueServer": "MASQUE server",
-  "protocolRunsAsMasque": "With {engine} → WARP, WARP is reached over HTTP/2, so this protocol connects as MASQUE",
+  "protocolRunsAsMasque": "With {engine} → WARP, WARP is reached over HTTP/⁠2, so this protocol connects as MASQUE",
   "@protocolRunsAsMasque": {
     "placeholders": {
       "engine": {
@@ -570,7 +660,7 @@
       }
     }
   },
-  "psiphonDetails": "Psiphon options",
+  "psiphonDetails": "Psiphon settings",
   "scanVerified": "Verified",
   "scanVerifiedDesc": "Only edges measured to answer, never a guessed neighbour",
   "obfuscationFirewall": "Firewall",
@@ -582,6 +672,11 @@
   "torRelaysAuto": "BridgeDB and relays",
   "torRelaysOnly": "Relays only",
   "torRelaysOff": "BridgeDB only",
+  "torRelayPorts": "Relay ports",
+  "torRelayPortsWeb": "Web ports",
+  "torRelayPortsWebDesc": "Only relays on 80 and 443, the ports strict firewalls tend to leave open",
+  "torRelayPortsAny": "Any port",
+  "torRelayPortsAnyDesc": "Every relay, whatever port it is on",
   "torBridges": "Bridges",
   "torBridgesDesc": "When Tor turns to bridges, which hide it from a network that blocks it",
   "torBridgesAuto": "When Tor is blocked",
@@ -615,5 +710,223 @@
     }
   },
   "jobsNeedDisconnect": "Disconnect first; the running connection uses the same keys",
-  "activeModeLabel": "Mode"
+  "activeModeLabel": "Mode",
+  "apiSni": "WARP API server name",
+  "apiSniDesc": "The name the ClientHello of the WARP API calls sends; with ECH, the name inside the encrypted hello. Empty means the API name. Cloudflare refuses a server name that differs from the API name",
+  "copied": "Copied",
+  "copy": "Copy",
+  "coreCommand": "Aether command",
+  "coreCommandDesc": "Built from your settings. Edit it to run a command of your own; your settings then stop changing it, except ports, routing and DNS, which still come from the app",
+  "coreCommandEdited": "Your own command runs; changes to the settings do not reach it",
+  "coreCommandEmpty": "Write the core's options after aether",
+  "coreCommandHttpProxy": "Keep --http-proxy {address}; the app finds the exit country through it",
+  "@coreCommandHttpProxy": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "coreCommandListener": "Keep --bind {address}; the app connects to the core there",
+  "@coreCommandListener": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "coreCommandQuotes": "A quotation mark is left open",
+  "coreCommandRowDesc": "See the exact command the app runs, or write your own",
+  "coreCommandStale": "Your command no longer matches the app's ports, so the command built from the settings runs instead",
+  "coreCommandUseSettings": "Use the settings",
+  "errorApp": "App error",
+  "errorsClear": "Clear errors",
+  "errorsClearConfirm": "Remove every saved error?",
+  "errorsDesc": "App errors and tunnel stops are kept here, even after the app closes",
+  "errorsEmpty": "Nothing has gone wrong so far",
+  "errorsTab": "Errors",
+  "errorTunnel": "Tunnel stopped",
+  "fingerprintChrome120": "Chrome 120",
+  "fingerprintChrome120Desc": "Chrome before post-quantum keys: a smaller hello that fits in one packet",
+  "fingerprintChromeDesc": "Chrome as it ships today, with post-quantum key exchange",
+  "fingerprintFirefoxDesc": "Firefox's hello, without GREASE",
+  "fingerprintGoDesc": "The TLS of programs written in Go",
+  "fingerprintSemiPythonDesc": "Close to Python's TLS, as scripts and tools send it",
+  "fragmentDelayDesc": "Milliseconds between pieces: a number or a range, from 0 to 1000. Default: 2 to 10",
+  "fragmentDelayRefusal": "Write a number or a range such as 2-10, from 0 to 1000",
+  "fragmentSizeDesc": "Bytes in each piece: a number or a range, from 1 to 4096. Default: 8 to 16",
+  "fragmentSizeRefusal": "Write a number or a range such as 16-32, from 1 to 4096",
+  "gatewayServerNameMoved": "The gateways answered only to {name}, so it now comes first among the MASQUE server names.",
+  "@gatewayServerNameMoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGoolHop": "WireGuard inside MASQUE",
+  "keyIdentityLine": "{kind}: device {device}, IPv4 {ipv4}, IPv6 {ipv6}",
+  "@keyIdentityLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      },
+      "ipv4": {
+        "type": "String"
+      },
+      "ipv6": {
+        "type": "String"
+      }
+    }
+  },
+  "keyInnerHop": "{kind}, inner hop",
+  "@keyInnerHop": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "logFilterErrors": "Errors only",
+  "logFilterEverything": "All levels",
+  "logFilterInfo": "Info and above",
+  "logFilterLevel": "Lines to show",
+  "logFilterWarnings": "Warnings and errors",
+  "logHideAddresses": "Hide addresses",
+  "logHideAddressesDesc": "Masks IP addresses, emails and device details on screen and in what you copy or share",
+  "logJumpLatest": "Latest line",
+  "logJumpTop": "First line",
+  "logLimit": "Lines kept",
+  "logLimitAuto": "Automatic ({count})",
+  "@logLimitAuto": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "logLimitCount": "{count} lines",
+  "@logLimitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "logLimitDesc": "Older lines are dropped past this number. Automatic keeps fewer on devices with little memory",
+  "logLineCopied": "Line copied",
+  "logNotSaved": "The file could not be saved",
+  "logOptions": "Log options",
+  "logSave": "Save to file",
+  "logSaved": "Saved to {path}",
+  "@logSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "logsClearConfirm": "Remove every log line, including the ones kept on the device?",
+  "logShare": "Share",
+  "logsNoMatch": "No line matches the filters",
+  "logSourceAll": "All",
+  "logSourceApp": "App",
+  "logSourceCore": "Core",
+  "logSourceTunnel": "Tunnel",
+  "logTime": "Time",
+  "logTimeFull": "Full date and time",
+  "logTimeHidden": "Hidden",
+  "logTimeShort": "Clock time",
+  "masqueSniRefusal": "Write domain names such as www.cloudflare.com, separated by commas",
+  "ownValue": "Your own…",
+  "psiphonHelperDesc": "Psiphon in {country} only makes the handshake. These settings apply to it; the exit follows the handshake setting",
+  "@psiphonHelperDesc": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonHelperTitle": "Psiphon for the handshake",
+  "psiphonTactics": "Tactics",
+  "psiphonTacticsAutoDesc": "The core's choice: off, since Psiphon runs behind it here",
+  "psiphonTacticsDesc": "Settings Psiphon fetches for your network before it connects",
+  "psiphonTacticsOffDesc": "Connect with Psiphon's built-in settings only",
+  "psiphonTacticsOnDesc": "Fetch them first; this can help on a heavily filtered network but takes longer",
+  "tlsDetailsPresetNote": "These are the values of {name}. Change any of them and the fingerprint becomes Custom.",
+  "@tlsDetailsPresetNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "valueOn": "On",
+  "secondsValue": "{seconds} s",
+  "@secondsValue": {
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "versionMissing": "Not available",
+  "sectionXray": "Xray",
+  "sectionConnection": "Connection",
+  "connectionMethod": "Connection method",
+  "methodWarpDesc": "Cloudflare WARP through the Aether core. You can combine it with Psiphon or Tor",
+  "methodXrayDesc": "Your own VLESS, VMess, Trojan or Shadowsocks server, from a share link",
+  "methodNeedsDisconnect": "Disconnect first to change it",
+  "warpSettings": "WARP settings",
+  "torSettings": "Tor settings",
+  "xraySettings": "Xray settings",
+  "sectionChain": "With Psiphon and Tor",
+  "sectionAccount": "Account",
+  "sectionRouting": "Traffic",
+  "xrayServer": "Server",
+  "xrayServerUnset": "Not set",
+  "xrayServerDesc": "Paste a vless, vmess, trojan or ss link",
+  "xrayLinkTitle": "Import share link",
+  "xrayLinkHint": "vless://, vmess://, trojan:// or ss://",
+  "xrayLinkInvalid": "This link could not be read",
+  "xrayLinkEmpty": "Paste a share link to use Xray",
+  "dialMode": "dialMode",
+  "dialModeDesc": "What Xray does to the first packets of each connection, to get past filtering",
+  "dialModeOffDesc": "The first packets go out as they are",
+  "dialModeOobDesc": "Adds an urgent byte to the first packet",
+  "dialModeOobTwoDesc": "Adds an urgent byte to each of the first two packets",
+  "dialModeTtlDesc": "Sends the first packet with TTL 10",
+  "dialModeDecoyDesc": "Sends a decoy ClientHello for {name} first. It dies before the server and the real one follows; the TTL is measured for each server",
+  "@dialModeDecoyDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dialModeOwnDesc": "One option or several separated by ;, such as oob.0,0 or Decoy222.auto.hcaptcha.com",
+  "dialModeRefusal": "Write oob.N, ttl.N or Decoy222.…, separated by ;",
+  "kernelTitle": "Kernel",
+  "kernelDecoySupported": "Linux {version}: Decoy222 works on this device",
+  "@kernelDecoySupported": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "kernelDecoyUnsupported": "Linux {version}: Decoy222 needs 4.19 or newer to work reliably on this device",
+  "@kernelDecoyUnsupported": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }
