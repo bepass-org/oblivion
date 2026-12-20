@@ -22,9 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: "3.44.3"
+  FLUTTER_VERSION: "3.50.3"
   PSIPHON_REF: shirokhorshid
-  GO_VERSION: "1.26"
+  GO_VERSION: "1.27"
   GOMOBILE_VERSION: v0.0.0-20260821190718-4776eadac327
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
     name: Analyze and test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -52,6 +52,11 @@ jobs:
             native/oblivion_core/target
           key: ci-bridge-${{ hashFiles('native/oblivion_core/Cargo.lock') }}
           restore-keys: ci-bridge-
+
+      - name: Install what the desktop plugins build against
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
 
       - name: Fetch dependencies
         run: flutter pub get
@@ -76,14 +81,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout with the core and hev-socks5-tunnel
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Set up JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
-          java-version: "17"
+          java-version: "25"
           distribution: "zulu"
 
       - name: Set up Flutter
@@ -110,7 +115,7 @@ jobs:
       - name: Install the NDK
         uses: nttld/setup-ndk@v1
         with:
-          ndk-version: r27c
+          ndk-version: r28c
           link-to-sdk: true
 
       - name: Pin both modules to the NDK that was installed
@@ -190,7 +195,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout with the core
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -204,9 +209,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config make gcc \
-            libgtk-3-dev liblzma-dev libayatana-appindicator3-dev patchelf \
-            libayatana-appindicator3-1 libayatana-indicator3-7 \
-            libayatana-ido3-0.4-0 libdbusmenu-glib4 libdbusmenu-gtk3-4
+            libgtk-3-dev liblzma-dev libx11-dev libxi-dev patchelf
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -290,7 +293,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout with the core
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -332,50 +335,39 @@ jobs:
           key: ci-cargo-windows-${{ hashFiles('aetherproject/aether/Cargo.lock') }}
           restore-keys: ci-cargo-windows-
 
-      - name: Set up MSYS2 to build the tunnel helper
-        uses: msys2/setup-msys2@v2
+      - name: Set up MSVC to build the tunnel helper
+        uses: ilammy/msvc-dev-cmd@v1
         with:
-          msystem: MSYS
-          update: true
-          install: gcc make
+          arch: x64
+
+      - name: Set up GNU make for the tunnel helper
+        shell: pwsh
+        run: |
+          choco install make --no-progress -y
 
       - name: Build the tunnel helper
-        shell: msys2 {0}
+        shell: pwsh
         run: |
-          set -e
-          root=$(cygpath "$GITHUB_WORKSPACE")
-          dest="$root/windows/hevtun"
-          source="$root/android/aether-vpn/src/main/jni/hev-socks5-tunnel"
-
-          if [ ! -f "$source/Makefile" ]; then
-            echo "::error::hev-socks5-tunnel is missing, the checkout needs its submodules"
+          $source = Join-Path $env:GITHUB_WORKSPACE "android/aether-vpn/src/main/jni/hev-socks5-tunnel"
+          $dest = Join-Path $env:GITHUB_WORKSPACE "windows/hevtun"
+          if (-not (Test-Path (Join-Path $source "Makefile"))) {
+            Write-Output "::error::hev-socks5-tunnel is missing, the checkout needs its submodules"
             exit 1
-          fi
-
-          mkdir -p "$dest"
-          cd "$source"
-          make -j"$(nproc)" CFLAGS=-Wno-error
-
-          built=$(ls bin/hev-socks5-tunnel*.exe 2>/dev/null | head -1 || true)
-          if [ -z "$built" ]; then
-            echo "::error::the build left no hev-socks5-tunnel executable behind"
-            ls -la bin 2>/dev/null || true
+          }
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $env:Path = "C:\Program Files\Git\usr\bin;$env:Path"
+          Push-Location $source
+          make -j4 ARCH=x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          $built = Join-Path $source "bin/hev-socks5-tunnel.exe"
+          if (-not (Test-Path $built)) {
+            Write-Output "::error::the build left no hev-socks5-tunnel executable behind"
             exit 1
-          fi
-
-          cp "$built" "$dest/hev-socks5-tunnel.exe"
-          cp third-part/wintun/bin/wintun.dll "$dest/"
-
-          for dll in $(ldd "$built" 2>/dev/null | awk '/msys-/ {print $3}' | sort -u); do
-            if [ -f "$dll" ]; then cp "$dll" "$dest/"; fi
-          done
-
-          if ! ls "$dest"/msys-*.dll >/dev/null 2>&1; then
-            echo "ldd named no msys runtime, taking it from /usr/bin instead"
-            cp /usr/bin/msys-2.0.dll "$dest/"
-          fi
-
-          ls -la "$dest"
+          }
+          Copy-Item $built $dest
+          Copy-Item (Join-Path $source "third-part/wintun/bin/amd64/wintun.dll") $dest
+          Get-ChildItem $dest
 
       - name: Fetch the Psiphon server list
         shell: bash
@@ -398,10 +390,6 @@ jobs:
               Write-Output "::error::$artefact is missing from the runner directory"
               $missing = $true
             }
-          }
-          if (-not (Get-ChildItem "$runner/msys-*.dll" -ErrorAction SilentlyContinue)) {
-            Write-Output "::error::the msys runtime the helper needs is missing"
-            $missing = $true
           }
           if ($missing) { Get-ChildItem $runner; exit 1 }
           Write-Output "the app, the core, the bridge and the tunnel helper are bundled"
