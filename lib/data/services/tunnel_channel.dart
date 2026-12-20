@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/tunnel_settings.dart';
 import '../models/tunnel_status.dart';
@@ -177,6 +178,48 @@ class TunnelChannel {
     return _methods.invokeMethod<void>('clearLogs');
   }
 
+  Future<int?> deviceMemoryMb() async {
+    if (Platform.isAndroid) {
+      final raw = await _methods.invokeMethod<Map<dynamic, dynamic>>(
+        'deviceMemory',
+      );
+      final total = (raw?['totalMb'] as num?)?.toInt();
+      return raw?['lowRam'] == true ? 1024 : total;
+    }
+    if (Platform.isLinux) {
+      final meminfo = await File('/proc/meminfo').readAsString();
+      final match = RegExp(
+        r'^MemTotal:\s+(\d+)\s+kB',
+        multiLine: true,
+      ).firstMatch(meminfo);
+      final kilobytes = int.tryParse(match?.group(1) ?? '');
+      return kilobytes == null ? null : kilobytes ~/ 1024;
+    }
+    return null;
+  }
+
+  static bool get canExportText =>
+      Platform.isAndroid ||
+      Platform.isLinux ||
+      Platform.isWindows ||
+      Platform.isMacOS;
+
+  Future<String?> exportText(String name, String text) async {
+    if (Platform.isAndroid) {
+      final shared = await _methods.invokeMethod<bool>(
+        'shareText',
+        <String, String>{'name': name, 'text': text},
+      );
+      return shared == true ? '' : null;
+    }
+    final directory =
+        await getDownloadsDirectory() ??
+        await getApplicationDocumentsDirectory();
+    final file = File('${directory.path}${Platform.pathSeparator}$name');
+    await file.writeAsString(text);
+    return file.path;
+  }
+
   Future<String> coreVersion() async {
     if (!_usesNativeChannels) {
       final backend = await _desktopBackend();
@@ -213,7 +256,6 @@ class TunnelChannel {
       return TunnelCapability(
         embedded: backend.tunnelDeviceAvailable,
         privileged: backend.isPrivileged,
-        conduit: backend.supportsConduit,
       );
     }
 

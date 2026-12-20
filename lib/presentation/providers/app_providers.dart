@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/kernel_version.dart';
+import '../../data/models/log_entry.dart';
 import '../../data/services/core_jobs.dart';
 import '../../data/services/geo_service.dart';
 import '../../data/services/psiphon_data.dart';
@@ -27,13 +28,35 @@ final geoServiceProvider = Provider<GeoService>((ref) {
   return service;
 });
 
-class AppPreferencesController extends StateNotifier<AppPreferences> {
-  AppPreferencesController(this._store) : super(_store.readAppPreferences());
+class Flag extends Notifier<bool> {
+  @override
+  bool build() => false;
 
-  final SettingsStore _store;
+  void set(bool value) => state = value;
+}
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    state = state.copyWith(themeMode: mode);
+class AppPreferencesController extends Notifier<AppPreferences> {
+  SettingsStore get _store => ref.read(settingsStoreProvider);
+
+  @override
+  AppPreferences build() =>
+      ref.watch(settingsStoreProvider).readAppPreferences();
+
+  Future<void> setAppearance(Appearance appearance) async {
+    state = state.copyWith(appearance: appearance);
+    await _store.writeAppPreferences(state);
+  }
+
+  Future<void> setLogOptions({
+    int? limit,
+    TimestampStyle? timestamps,
+    bool? hideAddresses,
+  }) async {
+    state = state.copyWith(
+      logLimit: limit,
+      logTimestamps: timestamps,
+      logHideAddresses: hideAddresses,
+    );
     await _store.writeAppPreferences(state);
   }
 
@@ -56,9 +79,9 @@ class AppPreferencesController extends StateNotifier<AppPreferences> {
 }
 
 final appPreferencesProvider =
-    StateNotifierProvider<AppPreferencesController, AppPreferences>((ref) {
-      return AppPreferencesController(ref.watch(settingsStoreProvider));
-    });
+    NotifierProvider<AppPreferencesController, AppPreferences>(
+      AppPreferencesController.new,
+    );
 
 final coreVersionProvider = FutureProvider<String>((ref) async {
   try {
@@ -75,3 +98,7 @@ final psiphonVersionProvider = FutureProvider<String>((ref) async {
     return 'unavailable';
   }
 });
+
+final kernelVersionProvider = Provider<KernelVersion?>(
+  (ref) => KernelVersion.device(),
+);

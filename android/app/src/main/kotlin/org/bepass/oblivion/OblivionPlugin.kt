@@ -1,6 +1,7 @@
 package org.bepass.oblivion
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -11,8 +12,12 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.LruCache
+import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import io.flutter.plugin.common.EventChannel
@@ -33,6 +38,7 @@ class OblivionPlugin(
     private val context: Context get() = activity.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newFixedThreadPool(2)
+    private val appsWorker: ExecutorService = Executors.newSingleThreadExecutor()
     private val icons = object : LruCache<String, ByteArray>(ICON_CACHE_BYTES) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
@@ -98,6 +104,7 @@ class OblivionPlugin(
         pendingNotifications = null
 
         worker.shutdown()
+        appsWorker.shutdown()
         icons.evictAll()
     }
 
@@ -128,13 +135,46 @@ class OblivionPlugin(
                 mapOf(
                     "embedded" to true,
                     "privileged" to true,
-                    "conduit" to false,
                 ),
             )
+            "deviceMemory" -> reply(result) { deviceMemory() }
+            "shareText" -> reply(result) {
+                shareText(
+                    call.argument<String>("name").orEmpty(),
+                    call.argument<String>("text").orEmpty(),
+                )
+            }
             "installedApps" -> handleInstalledApps(call, result)
             "appIcon" -> handleAppIcon(call, result)
             else -> result.notImplemented()
         }
+    }
+
+    private fun deviceMemory(): Map<String, Any> {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return mapOf(
+            "totalMb" to info.totalMem / (1024 * 1024),
+            "lowRam" to manager.isLowRamDevice,
+        )
+    }
+
+    private fun shareText(name: String, text: String): Boolean {
+        val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "oblivion.txt" }
+        val directory = File(context.cacheDir, SHARED_DIRECTORY).apply { mkdirs() }
+        directory.listFiles()?.forEach { it.delete() }
+        val file = File(directory, safeName).apply { writeText(text) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, safeName)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val chooser = Intent.createChooser(send, null)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.runOnUiThread { activity.startActivity(chooser) }
+        return true
     }
 
     private fun handleNotificationPermission(result: MethodChannel.Result) {
@@ -216,11 +256,30 @@ class OblivionPlugin(
 
     private fun handleInstalledApps(call: MethodCall, result: MethodChannel.Result) {
         val includeSystem = call.argument<Boolean>("includeSystem") ?: false
-        submit {
-            val apps = runCatching { collectApps(includeSystem) }
-                .getOrDefault(emptyList())
-            main.post { runCatching { result.success(apps) } }
+        runCatching {
+            appsWorker.execute {
+                val apps = runCatching { installedApps(includeSystem) }
+                    .getOrDefault(emptyList())
+                main.post { runCatching { result.success(apps) } }
+            }
+        }.onFailure { result.success(emptyList<Map<String, Any?>>()) }
+    }
+
+    private fun installedApps(includeSystem: Boolean): List<Map<String, Any?>> {
+        if (packagesChanged()) appLists.clear()
+        return appLists.getOrPut(includeSystem) { collectApps(includeSystem) }
+    }
+
+    private fun packagesChanged(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - appsLoadedAt < APPS_TTL_MS) return false
+            appsLoadedAt = now
+            return true
         }
+        val changes = context.packageManager.getChangedPackages(appsSequence) ?: return false
+        appsSequence = changes.sequenceNumber
+        return true
     }
 
     private fun handleAppIcon(call: MethodCall, result: MethodChannel.Result) {
@@ -316,6 +375,17 @@ class OblivionPlugin(
     }.getOrNull()
 
     companion object {
+        private const val SHARED_DIRECTORY = "shared"
+
+        private val appLists = ConcurrentHashMap<Boolean, List<Map<String, Any?>>>()
+
+        @Volatile
+        private var appsSequence = 0
+
+        @Volatile
+        private var appsLoadedAt = 0L
+
+        private const val APPS_TTL_MS = 30_000L
         private const val CHANNEL_METHODS = "org.bepass.oblivion/tunnel"
         private const val CHANNEL_STATUS = "org.bepass.oblivion/tunnel_status"
         private const val CHANNEL_LOGS = "org.bepass.oblivion/tunnel_logs"
