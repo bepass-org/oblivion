@@ -1,6 +1,7 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'tap_target.dart';
 
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
@@ -62,25 +63,37 @@ class IconButtonPlain extends StatelessWidget {
     required this.onTap,
     this.color,
     this.size = 24,
+    this.label,
   });
 
   final IconData icon;
   final VoidCallback onTap;
   final Color? color;
   final double size;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: Icon(icon, size: size, color: color ?? palette.label),
+    return Semantics(
+      button: true,
+      label: label,
+      child: TapTarget(
+        onTap: onTap,
+        builder: (context, pressed, focused) => Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: pressed || focused ? palette.cardPressed : null,
+            border: focused
+                ? Border.all(color: palette.primary, width: 2)
+                : null,
+          ),
+          child: Center(
+            child: Icon(icon, size: size, color: color ?? palette.label),
+          ),
         ),
       ),
     );

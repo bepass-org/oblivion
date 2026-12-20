@@ -1,12 +1,19 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'tap_target.dart';
 
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.children, this.header});
+  const SettingsGroup({
+    super.key,
+    required this.children,
+    this.header,
+    this.footer,
+  });
 
   final List<Widget> children;
   final String? header;
+  final String? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -33,21 +40,30 @@ class SettingsGroup extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
             child: Text(
               header!,
-              style: AppText.caption(
-                palette.primary,
-              ).copyWith(fontWeight: FontWeight.w700),
+              style: AppText.caption(palette.primary)
+                  .copyWith(fontWeight: FontWeight.w700),
             ),
           )
         else
           const SizedBox(height: 8),
         Container(height: 1, color: palette.separator),
         ...rows,
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+            child: Text(
+              footer!,
+              style: AppText.caption(palette.labelSecondary),
+            ),
+          ),
       ],
     );
   }
 }
 
-class SettingsRow extends StatefulWidget {
+final RegExp _rightToLeft = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
+
+class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
     required this.title,
@@ -68,29 +84,23 @@ class SettingsRow extends StatefulWidget {
   final bool destructive;
 
   @override
-  State<SettingsRow> createState() => _SettingsRowState();
-}
-
-class _SettingsRowState extends State<SettingsRow> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final interactive = widget.enabled && widget.onTap != null;
+    final interactive = enabled && onTap != null;
 
-    final titleColor = widget.destructive
+    final titleColor = destructive
         ? palette.danger
-        : (widget.enabled ? palette.label : palette.labelSecondary);
+        : (enabled ? palette.label : palette.labelSecondary);
 
-    return GestureDetector(
-      onTapDown: interactive ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: interactive ? (_) => setState(() => _pressed = false) : null,
-      onTapCancel: interactive ? () => setState(() => _pressed = false) : null,
-      onTap: interactive ? widget.onTap : null,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        color: _pressed ? palette.cardPressed : palette.card,
+    return TapTarget(
+      onTap: interactive ? onTap : null,
+      builder: (context, pressed, focused) => Container(
+        foregroundDecoration: focused
+            ? BoxDecoration(
+                border: Border.all(color: palette.primary, width: 2),
+              )
+            : null,
+        color: pressed || focused ? palette.cardPressed : palette.card,
         padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
         child: Row(
           children: <Widget>[
@@ -98,44 +108,47 @@ class _SettingsRowState extends State<SettingsRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(widget.title, style: AppText.rowTitle(titleColor)),
-                  if (widget.subtitle != null) ...<Widget>[
+                  Text(title, style: AppText.rowTitle(titleColor)),
+                  if (subtitle != null) ...<Widget>[
                     const SizedBox(height: 3),
                     Text(
-                      widget.subtitle!,
+                      subtitle!,
                       style: AppText.caption(palette.labelSecondary),
                     ),
                   ],
                 ],
               ),
             ),
-            if (widget.value != null) ...<Widget>[
+            if (value != null) ...<Widget>[
               const SizedBox(width: 12),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 160),
                 child: Text(
-                  widget.value!,
+                  value!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
+                  textDirection: _rightToLeft.hasMatch(value!)
+                      ? null
+                      : TextDirection.ltr,
+                  textAlign: Directionality.of(context) == TextDirection.rtl
+                      ? TextAlign.left
+                      : TextAlign.right,
                   style: AppText.rowValue(
-                    widget.enabled ? palette.primary : palette.labelSecondary,
+                    enabled ? palette.primary : palette.labelSecondary,
                   ),
                 ),
               ),
             ],
-            if (widget.trailing != null) ...<Widget>[
+            if (trailing != null) ...<Widget>[
               const SizedBox(width: 12),
-              widget.trailing!,
+              trailing!,
             ],
-            if (widget.trailing == null && widget.onTap != null) ...<Widget>[
+            if (trailing == null && onTap != null) ...<Widget>[
               const SizedBox(width: 8),
               Icon(
-                CupertinoIcons.chevron_forward,
+                CupertinoIcons.forward,
                 size: 15,
-                color: widget.enabled
-                    ? palette.labelSecondary
-                    : palette.separator,
+                color: enabled ? palette.labelSecondary : palette.separator,
               ),
             ],
           ],

@@ -1,8 +1,9 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/models/tunnel_status.dart';
+import 'tap_target.dart';
 
 class ConnectSwitch extends StatelessWidget {
   const ConnectSwitch({
@@ -10,11 +11,15 @@ class ConnectSwitch extends StatelessWidget {
     required this.stage,
     required this.onConnect,
     required this.onDisconnect,
+    this.label,
+    this.hint,
   });
 
   final TunnelStage stage;
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
+  final String? label;
+  final String? hint;
 
   static const double _width = 160;
   static const double _height = 74;
@@ -32,41 +37,53 @@ class ConnectSwitch extends StatelessWidget {
       _ => on ? palette.primary : palette.track,
     };
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.mediumImpact();
-        if (stage.isActive || stage.isBusy) {
-          onDisconnect();
-        } else {
-          onConnect();
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOut,
-        width: _width,
-        height: _height,
-        padding: const EdgeInsets.all(_border),
-        decoration: BoxDecoration(
-          color: trackColor,
-          borderRadius: BorderRadius.circular(_height / 2),
-        ),
-        child: AnimatedAlign(
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: label,
+      hint: hint,
+      excludeSemantics: true,
+      child: TapTarget(
+        autofocus: true,
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          if (stage.isActive || stage.isBusy) {
+            onDisconnect();
+          } else {
+            onConnect();
+          }
+        },
+        builder: (context, pressed, focused) => AnimatedContainer(
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOut,
-          alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-          child: SizedBox(
-            width: knob,
-            height: knob,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.card,
-                shape: BoxShape.circle,
+          width: _width,
+          height: _height,
+          padding: const EdgeInsets.all(_border),
+          decoration: BoxDecoration(
+            color: trackColor,
+            borderRadius: BorderRadius.circular(_height / 2),
+            border: focused ? Border.all(color: palette.label, width: 2) : null,
+          ),
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut,
+            alignment: on
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
+            child: SizedBox(
+              width: knob,
+              height: knob,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  shape: BoxShape.circle,
+                ),
+                child: stage.isBusy
+                    ? const Center(
+                        child: CupertinoActivityIndicator(radius: 11),
+                      )
+                    : null,
               ),
-              child: stage.isBusy
-                  ? const Center(child: CupertinoActivityIndicator(radius: 11))
-                  : null,
             ),
           ),
         ),
