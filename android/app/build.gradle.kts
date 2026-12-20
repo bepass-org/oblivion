@@ -19,7 +19,9 @@ android {
     namespace = "org.bepass.oblivion"
     compileSdk = 37
     compileSdkMinor = 0
-    ndkVersion = "28.2.13676358"
+    ndkVersion = (project.findProperty("ndkVersion") as String?)
+        ?: System.getenv("ANDROID_NDK_VERSION")
+        ?: "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -78,7 +80,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation(project(":aether-vpn"))
 }
 

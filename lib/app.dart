@@ -1,13 +1,15 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show ThemeMode;
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/platform/desktop_shell.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/desktop_tunnel_backend.dart';
+import 'data/services/settings_store.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'presentation/providers/app_providers.dart';
+import 'presentation/providers/log_providers.dart';
 import 'presentation/providers/tunnel_providers.dart';
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/splash_screen.dart';
@@ -22,11 +24,12 @@ class OblivionApp extends ConsumerWidget {
     final locale = prefs.locale;
 
     final platformBrightness = MediaQuery.platformBrightnessOf(context);
-    final brightness = switch (prefs.themeMode) {
-      ThemeMode.dark => Brightness.dark,
-      ThemeMode.light => Brightness.light,
-      ThemeMode.system => platformBrightness,
+    final brightness = switch (prefs.appearance) {
+      Appearance.dark || Appearance.black => Brightness.dark,
+      Appearance.light => Brightness.light,
+      Appearance.system => platformBrightness,
     };
+    final black = prefs.appearance == Appearance.black;
 
     return CupertinoApp(
       title: 'Oblivion',
@@ -36,10 +39,11 @@ class OblivionApp extends ConsumerWidget {
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         L10n.delegate,
         GlobalCupertinoLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      theme: AppTheme.build(brightness),
+      theme: AppTheme.build(brightness, black: black),
+      builder: (context, child) =>
+          BlackTheme(enabled: black, child: child ?? const SizedBox.shrink()),
       home: const _Entry(),
     );
   }
@@ -55,6 +59,13 @@ class _Entry extends ConsumerStatefulWidget {
 class _EntryState extends ConsumerState<_Entry> {
   bool _splashDone = false;
   bool _noteRaised = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(logBookProvider);
+  }
+
   String? _trayLocale;
 
   void _raiseDeveloperNote() {

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -69,14 +69,14 @@ class AboutScreen extends ConsumerWidget {
                     SettingsRow(
                       title: l10n.aboutCore,
                       value: coreVersion.maybeWhen(
-                        data: (version) => version,
+                        data: (version) => _shownVersion(l10n, version),
                         orElse: () => '—',
                       ),
                     ),
                     SettingsRow(
                       title: l10n.aboutPsiphonCore,
                       value: psiphonVersion.maybeWhen(
-                        data: (version) => version,
+                        data: (version) => _shownVersion(l10n, version),
                         orElse: () => '—',
                       ),
                     ),
@@ -111,3 +111,8 @@ class _LinkIcon extends StatelessWidget {
     color: context.palette.primary,
   );
 }
+
+String _shownVersion(L10n l10n, String version) =>
+    version == 'unavailable' || version == 'unknown'
+    ? l10n.versionMissing
+    : version;

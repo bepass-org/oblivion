@@ -3,9 +3,6 @@
 # Copies the shared libraries the app needs but a plain desktop install does not
 # already carry into the bundle, then points every library in the bundle at its
 # own directory so the copies are the ones that get loaded.
-#
-# Without this the tray plugin drags in the ayatana and dbusmenu stack, which
-# ubuntu has and fedora, arch and opensuse do not.
 
 set -euo pipefail
 shopt -s nullglob
