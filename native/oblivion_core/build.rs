@@ -28,7 +28,7 @@ fn hev_root(manifest: &Path) -> Option<PathBuf> {
         let Ok(resolved) = candidate.canonicalize() else {
             continue;
         };
-        if resolved.join("include/hev-socks5-tunnel.h").exists() {
+        if resolved.join("src/hev-socks5-tunnel.h").exists() {
             return Some(resolved);
         }
     }
@@ -45,9 +45,25 @@ fn stamp_path(root: &Path) -> PathBuf {
     root.join("bin/.oblivion-build-flags")
 }
 
+fn hev_revision(root: &Path) -> String {
+    Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+fn stamp_of(root: &Path) -> String {
+    format!("{HEV_CFLAGS}\n{}", hev_revision(root))
+}
+
 fn stamp_matches(root: &Path) -> bool {
     fs::read_to_string(stamp_path(root))
-        .map(|value| value.trim() == HEV_CFLAGS)
+        .map(|value| value.trim() == stamp_of(root).trim())
         .unwrap_or(false)
 }
 
@@ -93,7 +109,7 @@ fn build_archives(root: &Path, target_os: &str) -> Result<(), String> {
 
     run_make(root, &make, target_os, "static")?;
 
-    let _ = fs::write(stamp_path(root), HEV_CFLAGS);
+    let _ = fs::write(stamp_path(root), stamp_of(root));
     Ok(())
 }
 
@@ -144,11 +160,9 @@ fn main() {
         return;
     }
 
-    if !archives_present(&root) || !stamp_matches(&root) {
-        if let Err(error) = build_archives(&root, &target_os) {
-            give_up(&format!("hev-socks5-tunnel did not build: {error}"));
-            return;
-        }
+    if let Err(error) = build_archives(&root, &target_os) {
+        give_up(&format!("hev-socks5-tunnel did not build: {error}"));
+        return;
     }
 
     if !archives_present(&root) {

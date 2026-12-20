@@ -70,20 +70,15 @@ pub fn is_privileged() -> bool {
 
 #[cfg(unix)]
 pub fn elevator() -> Option<String> {
-    for candidate in ["pkexec"] {
-        if let Ok(output) = Command::new("sh")
-            .args(["-c", &format!("command -v {candidate}")])
-            .output()
-        {
-            if output.status.success() {
-                let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                if !path.is_empty() {
-                    return Some(path);
-                }
-            }
-        }
+    let output = Command::new("sh")
+        .args(["-c", "command -v pkexec"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
     }
-    None
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!path.is_empty()).then_some(path)
 }
 
 #[cfg(windows)]
@@ -479,7 +474,7 @@ pub fn spawn_elevated(
     info.lpVerb = verb.as_ptr();
     info.lpFile = file.as_ptr();
     info.lpParameters = parameters.as_ptr();
-    info.nShow = SW_HIDE as i32;
+    info.nShow = SW_HIDE;
 
     if unsafe { ShellExecuteExW(&mut info) } == 0 || info.hProcess.is_null() {
         return Err(std::io::Error::last_os_error());

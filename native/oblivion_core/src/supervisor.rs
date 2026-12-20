@@ -46,7 +46,7 @@ fn summarise_psiphon_version(output: &str) -> String {
 
     match field("Revision") {
         Some(revision) => format!("psiphon {revision}"),
-        None => format!("psiphon ({UNAVAILABLE} revision)"),
+        None => "psiphon".to_string(),
     }
 }
 const HELPER_STOP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -91,7 +91,34 @@ fn chain_source(settings: &TunnelSettings) -> &'static str {
     }
 }
 
-fn attempt_ladder(settings: &TunnelSettings) -> Vec<Attempt> {
+fn utc_stamp(now: SystemTime) -> String {
+    let elapsed = now.duration_since(UNIX_EPOCH).unwrap_or_default();
+    let seconds = elapsed.as_secs() as i64;
+    let millis = elapsed.subsec_millis();
+    let days = seconds.div_euclid(86_400);
+    let of_day = seconds.rem_euclid(86_400);
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let of_era = shifted.rem_euclid(146_097);
+    let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let day_of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_index = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{millis:03}Z",
+        of_day / 3600,
+        of_day % 3600 / 60,
+        of_day % 60
+    )
+}
+
+fn attempt_ladder(settings: &TunnelSettings, arguments: &[String]) -> Vec<Attempt> {
     let configured = Attempt {
         label: "configured",
         noize: settings.noize(),
@@ -100,6 +127,9 @@ fn attempt_ladder(settings: &TunnelSettings) -> Vec<Attempt> {
     };
 
     if settings.runs_alone() || settings.dials_through() || !settings.fast_first_connect {
+        return vec![configured];
+    }
+    if arguments.iter().any(|argument| argument == "--team") {
         return vec![configured];
     }
 
@@ -158,6 +188,8 @@ fn override_flag(arguments: &mut Vec<String>, flag: &str, value: &str) {
 
 const VALIDATION_INTERVAL: Duration = Duration::from_secs(1);
 const CORE_WATCH_INTERVAL: Duration = Duration::from_secs(1);
+const RECOVERY_INTERVAL: Duration = Duration::from_secs(2);
+const LOGIN_CODE_WAIT: Duration = Duration::from_secs(300);
 const CHAIN_PSIPHON_BUDGET: Duration = Duration::from_secs(180);
 const CHAIN_TOR_BUDGET: Duration = Duration::from_secs(300);
 const RETAINED_LOG_LINES: usize = 2500;
@@ -168,6 +200,7 @@ pub enum Stage {
     Disconnected,
     Connecting,
     Validating,
+    Reconnecting,
     Connected,
     Disconnecting,
     Failed,
@@ -179,6 +212,7 @@ impl Stage {
             Stage::Disconnected => "disconnected",
             Stage::Connecting => "connecting",
             Stage::Validating => "validating",
+            Stage::Reconnecting => "reconnecting",
             Stage::Connected => "connected",
             Stage::Disconnecting => "disconnecting",
             Stage::Failed => "failed",
@@ -214,7 +248,7 @@ fn hev_log_path(settings: &TunnelSettings) -> PathBuf {
 }
 
 fn gateway_from_log(line: &str) -> Option<String> {
-    const MARKERS: [&str; 10] = [
+    const MARKERS: [&str; 7] = [
         "using forced peer ",
         "using cloudflare edge ",
         "selected MASQUE gateway ",
@@ -222,10 +256,11 @@ fn gateway_from_log(line: &str) -> Option<String> {
         "the assigned endpoint ",
         "cached gateway ",
         "cached endpoint ",
-        "known-good gateway ",
-        "known-good WireGuard endpoint ",
-        "selected gateway ",
     ];
+
+    if !line.contains("[+] ") {
+        return None;
+    }
 
     for marker in MARKERS {
         if let Some(index) = line.find(marker) {
@@ -240,6 +275,18 @@ fn gateway_from_log(line: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn drops_tunnel(line: &str) -> bool {
+    if line.contains("tunnel considered dead") {
+        return true;
+    }
+    match line.find("[-]") {
+        Some(at) => line[at..]
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| word == "reconnecting"),
+        None => false,
+    }
 }
 
 fn problem_of(line: &str) -> Option<String> {
@@ -296,6 +343,8 @@ pub struct Supervisor {
     proxy: Mutex<SystemProxy>,
     observed_gateway: Mutex<Option<String>>,
     tunnel_count: Mutex<u32>,
+    tunnel_dropped: AtomicBool,
+    code_wait_until: Mutex<Option<Instant>>,
 }
 
 impl Supervisor {
@@ -322,6 +371,8 @@ impl Supervisor {
             proxy: Mutex::new(SystemProxy::new()),
             observed_gateway: Mutex::new(None),
             tunnel_count: Mutex::new(0),
+            tunnel_dropped: AtomicBool::new(false),
+            code_wait_until: Mutex::new(None),
         }
     }
 
@@ -478,6 +529,14 @@ impl Supervisor {
             }
         }
 
+        if drops_tunnel(trimmed) {
+            self.tunnel_dropped.store(true, Ordering::SeqCst);
+        }
+
+        if trimmed.contains("login-code-needed") {
+            *self.code_wait_until.lock().unwrap() = Some(Instant::now() + LOGIN_CODE_WAIT);
+        }
+
         if let Some(peer) = gateway_from_log(trimmed) {
             let mut observed = self.observed_gateway.lock().unwrap();
             if observed.as_deref() != Some(peer.as_str()) {
@@ -491,7 +550,7 @@ impl Supervisor {
     }
 
     fn log(&self, line: impl Into<String>) {
-        let line = line.into();
+        let line = format!("{} {}", utc_stamp(SystemTime::now()), line.into());
         let mut buffer = self.logs.lock().unwrap();
         buffer.push(line.clone());
         if buffer.len() > RETAINED_LOG_LINES {
@@ -562,7 +621,8 @@ impl Supervisor {
         *self.observed_gateway.lock().unwrap() = settings.manual_gateway();
         *self.active.lock().unwrap() = Some(settings.clone());
 
-        let ladder = attempt_ladder(&settings);
+        *self.code_wait_until.lock().unwrap() = None;
+        let ladder = attempt_ladder(&settings, &arguments);
         self.start_attempt(settings, arguments, ladder, 0);
     }
 
@@ -658,6 +718,17 @@ impl Supervisor {
         crate::tree::own_group(&mut command);
 
         {
+            if let Some((path, contents)) = settings.psiphon_overlay() {
+                if let Some(parent) = std::path::Path::new(&path).parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                if let Err(error) = std::fs::write(&path, contents) {
+                    self.log_from(
+                        "app",
+                        format!("the psiphon settings could not be written: {error}"),
+                    );
+                }
+            }
             for (key, value) in settings.core_environment() {
                 command.env(key, value);
             }
@@ -804,44 +875,38 @@ impl Supervisor {
             while draining {
                 draining = supervisor.device.is_running();
 
-                match File::open(&path) {
-                    Ok(mut file) => {
-                        let length = file.metadata().map(|value| value.len()).unwrap_or(offset);
-                        if length < offset {
-                            offset = 0;
-                        }
-                        if length > MAX_TAILED_LOG_BYTES {
-                            if OpenOptions::new()
-                                .write(true)
-                                .truncate(true)
-                                .open(&path)
-                                .is_ok()
-                            {
-                                offset = 0;
-                                pending.clear();
-                                supervisor.log_from(
-                                    source,
-                                    "log file grew past its budget and was truncated",
-                                );
-                                continue;
-                            }
-                        }
-                        if length > offset && file.seek(SeekFrom::Start(offset)).is_ok() {
-                            let mut chunk = String::new();
-                            if BufReader::new(&mut file).read_to_string(&mut chunk).is_ok() {
-                                offset += chunk.len() as u64;
-                                pending.push_str(&chunk);
-                                while let Some(index) = pending.find('\n') {
-                                    let line: String = pending.drain(..=index).collect();
-                                    let line = line.trim_end().to_string();
-                                    if !line.is_empty() {
-                                        supervisor.log_from(source, line);
-                                    }
+                if let Ok(mut file) = File::open(&path) {
+                    let length = file.metadata().map(|value| value.len()).unwrap_or(offset);
+                    if length < offset {
+                        offset = 0;
+                    }
+                    if length > MAX_TAILED_LOG_BYTES
+                        && OpenOptions::new()
+                            .write(true)
+                            .truncate(true)
+                            .open(&path)
+                            .is_ok()
+                    {
+                        offset = 0;
+                        pending.clear();
+                        supervisor
+                            .log_from(source, "log file grew past its budget and was truncated");
+                        continue;
+                    }
+                    if length > offset && file.seek(SeekFrom::Start(offset)).is_ok() {
+                        let mut chunk = String::new();
+                        if BufReader::new(&mut file).read_to_string(&mut chunk).is_ok() {
+                            offset += chunk.len() as u64;
+                            pending.push_str(&chunk);
+                            while let Some(index) = pending.find('\n') {
+                                let line: String = pending.drain(..=index).collect();
+                                let line = line.trim_end().to_string();
+                                if !line.is_empty() {
+                                    supervisor.log_from(source, line);
                                 }
                             }
                         }
                     }
-                    Err(_) => {}
                 }
 
                 if draining {
@@ -877,7 +942,7 @@ impl Supervisor {
         );
 
         let deadline = Instant::now() + budget;
-        while Instant::now() < deadline {
+        while Instant::now() < deadline || self.waiting_for_code() {
             if self.shutting_down.load(Ordering::SeqCst) {
                 return;
             }
@@ -968,6 +1033,13 @@ impl Supervisor {
         self.publish(Stage::Failed, Some("validation timeout".into()), None);
     }
 
+    fn waiting_for_code(&self) -> bool {
+        self.code_wait_until
+            .lock()
+            .unwrap()
+            .is_some_and(|until| Instant::now() < until)
+    }
+
     fn raise_chain(self: &Arc<Self>, settings: &TunnelSettings) -> Result<(), String> {
         let (source, name, budget) = if settings.tor_chain() {
             (chain_source(settings), "tor", CHAIN_TOR_BUDGET)
@@ -1017,6 +1089,9 @@ impl Supervisor {
 
     fn watch_core(self: &Arc<Self>, gateway: Option<String>) {
         let session = self.session.load(Ordering::SeqCst);
+        self.tunnel_dropped.store(false, Ordering::SeqCst);
+        let mut reconnecting = false;
+        let mut next_check = Instant::now();
 
         loop {
             thread::sleep(CORE_WATCH_INTERVAL);
@@ -1027,18 +1102,53 @@ impl Supervisor {
                 return;
             }
 
-            if self.core_alive() {
+            if !self.core_alive() {
+                self.log_from(
+                    self.active_core(),
+                    "[-] a core stopped after the tunnel was up",
+                );
+                self.disconnect();
+                self.publish(Stage::Failed, Some(self.stop_reason()), gateway);
+                return;
+            }
+
+            if !reconnecting && self.tunnel_dropped.swap(false, Ordering::SeqCst) {
+                reconnecting = true;
+                next_check = Instant::now() + RECOVERY_INTERVAL;
+                self.log_from(
+                    "aether",
+                    "[*] the tunnel dropped, waiting for the core to bring it back",
+                );
+                self.restage(Stage::Reconnecting);
                 continue;
             }
 
-            self.log_from(
-                self.active_core(),
-                "[-] a core stopped after the tunnel was up",
-            );
-            self.disconnect();
-            self.publish(Stage::Failed, Some(self.stop_reason()), gateway);
-            return;
+            if reconnecting && Instant::now() >= next_check {
+                next_check = Instant::now() + RECOVERY_INTERVAL;
+                if self.tunnel_answers() {
+                    reconnecting = false;
+                    self.tunnel_dropped.store(false, Ordering::SeqCst);
+                    self.log_from("aether", "[+] the tunnel is back");
+                    self.restage(Stage::Connected);
+                }
+            }
         }
+    }
+
+    fn tunnel_answers(&self) -> bool {
+        let Some(settings) = self.active.lock().unwrap().clone() else {
+            return false;
+        };
+        if !probe::socks_reachable(settings.aether_socks_port()) {
+            return false;
+        }
+        !settings.carries_inside() || probe::socks_reachable(settings.socks_port)
+    }
+
+    fn restage(&self, stage: Stage) {
+        let mut snapshot = self.snapshot.lock().unwrap();
+        snapshot.stage = stage;
+        snapshot.message = None;
     }
 
     fn stop_reason(&self) -> String {
@@ -1158,8 +1268,8 @@ impl Supervisor {
             ));
         }
 
-        if settings.override_dns {
-            let servers = settings.dns_servers();
+        if settings.redirects_dns() {
+            let servers = settings.device_dns_servers();
             match self.resolver.lock().unwrap().apply(&servers) {
                 Ok(list) => self.log_from(
                     "aether",
@@ -1250,12 +1360,9 @@ impl Supervisor {
             "oblivion-helper"
         };
 
-        for candidate in [directory.join(name), directory.join("lib").join(name)] {
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-        None
+        [directory.join(name), directory.join("lib").join(name)]
+            .into_iter()
+            .find(|candidate| candidate.is_file())
     }
 
     fn raise_device_elevated(self: &Arc<Self>, settings: &TunnelSettings) -> Result<(), String> {
@@ -1446,7 +1553,7 @@ mod gateway_log_tests {
 
     #[test]
     fn every_line_the_core_uses_to_name_an_edge_is_recognised() {
-        let cases: [(&str, &str); 9] = [
+        let cases: [(&str, &str); 7] = [
             (
                 "[aether] [+] using forced peer 162.159.198.1:443 (probe skipped)",
                 "162.159.198.1:443",
@@ -1475,14 +1582,6 @@ mod gateway_log_tests {
                 "[aether] [+] cached endpoint 188.114.97.1:500 still works (rtt 70ms); skipping scan",
                 "188.114.97.1:500",
             ),
-            (
-                "[aether] [*] retrying last known-good gateway 162.159.195.1:443 before rescanning",
-                "162.159.195.1:443",
-            ),
-            (
-                "[aether] [*] retrying last known-good WireGuard endpoint 162.159.193.1:2408 before rescanning",
-                "162.159.193.1:2408",
-            ),
         ];
 
         for (line, expected) in cases {
@@ -1491,6 +1590,39 @@ mod gateway_log_tests {
                 Some(expected),
                 "no edge was read out of: {line}"
             );
+        }
+    }
+
+    #[test]
+    fn a_gateway_being_tried_or_given_up_is_not_taken_for_the_one_in_use() {
+        for line in [
+            "[aether] [*] retrying last known-good gateway 162.159.195.1:443 before rescanning",
+            "[aether] [-] last known-good gateway 162.159.195.1:443 no longer responds; rescanning",
+            "[aether] [*] verifying cached gateway 162.159.196.1:443 before reuse",
+            "[aether] [-] cached gateway 162.159.196.1:443 no longer answers; trying the next one",
+            "[aether] [-] the assigned endpoint 162.159.197.2:443 did not answer; falling back to scanning",
+        ] {
+            assert_eq!(gateway_from_log(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_dropped_tunnel_is_told_apart_from_a_running_one() {
+        for line in [
+            "[aether] [wg] no valid data from peer 1.2.3.4:2408 in 30s; tunnel considered dead",
+            "[aether] [-] MASQUE tunnel closed; reconnecting",
+            "[aether] [-] WireGuard tunnel ended: timed out; reconnecting",
+            "[aether] [-] psiphon lost its tunnel; it is reconnecting",
+            "[aether] [-] exit location changed to IR; reconnecting",
+        ] {
+            assert!(super::drops_tunnel(line), "{line}");
+        }
+        for line in [
+            "[aether] [+] using cloudflare edge 188.114.96.1:2408",
+            "[aether] --reconnect-secs 2",
+            "[aether] [*] reconnecting is allowed with --quick-reconnect",
+        ] {
+            assert!(!super::drops_tunnel(line), "{line}");
         }
     }
 
@@ -1595,7 +1727,7 @@ mod version_tests {
     #[test]
     fn a_build_without_ldflags_says_so_instead_of_echoing_the_banner() {
         let summary = summarise_psiphon_version(UNSTAMPED);
-        assert_eq!(summary, "psiphon (unavailable revision)");
+        assert_eq!(summary, "psiphon");
         assert!(!summary.contains("Console Client"));
     }
 
@@ -1615,7 +1747,7 @@ mod strategy_tests {
 
     #[test]
     fn a_fresh_install_tries_a_fast_attempt_first() {
-        let ladder = attempt_ladder(&settings_from("{}"));
+        let ladder = attempt_ladder(&settings_from("{}"), &[]);
         assert_eq!(ladder.len(), 2);
         assert_eq!(ladder[0].label, "fast");
         assert_eq!(ladder[0].noize, "off");
@@ -1627,32 +1759,52 @@ mod strategy_tests {
     }
 
     #[test]
+    fn log_lines_carry_a_utc_timestamp() {
+        let at = |seconds: u64, millis: u64| {
+            utc_stamp(UNIX_EPOCH + Duration::from_millis(seconds * 1000 + millis))
+        };
+        assert_eq!(at(0, 0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(at(951_825_600, 0), "2000-02-29T12:00:00.000Z");
+        assert_eq!(at(1_797_686_704, 14), "2026-12-19T13:25:04.014Z");
+        assert_eq!(at(4_107_542_400, 999), "2100-03-01T00:00:00.999Z");
+    }
+
+    #[test]
+    fn an_organization_account_gets_one_attempt_so_a_sign_in_code_is_not_cut_short() {
+        let arguments = vec!["--team".to_string(), "example".to_string()];
+        let ladder = attempt_ladder(&settings_from("{}"), &arguments);
+        assert_eq!(ladder.len(), 1);
+        assert_eq!(ladder[0].label, "configured");
+    }
+
+    #[test]
     fn turning_the_strategy_off_leaves_one_attempt() {
-        let ladder = attempt_ladder(&settings_from(r#"{"fastFirstConnect":false}"#));
+        let ladder = attempt_ladder(&settings_from(r#"{"fastFirstConnect":false}"#), &[]);
         assert_eq!(ladder.len(), 1);
         assert_eq!(ladder[0].label, "configured");
     }
 
     #[test]
     fn settings_that_already_match_the_fast_attempt_are_not_repeated() {
-        let ladder = attempt_ladder(&settings_from(
-            r#"{"obfuscation":"off","scanMode":"turbo"}"#,
-        ));
+        let ladder = attempt_ladder(
+            &settings_from(r#"{"obfuscation":"off","scanMode":"turbo"}"#),
+            &[],
+        );
         assert_eq!(ladder.len(), 1);
         assert_eq!(ladder[0].label, "configured");
     }
 
     #[test]
     fn psiphon_has_no_obfuscation_ladder() {
-        let ladder = attempt_ladder(&settings_from(r#"{"core":"psiphon"}"#));
+        let ladder = attempt_ladder(&settings_from(r#"{"core":"psiphon"}"#), &[]);
         assert_eq!(ladder.len(), 1);
     }
 
     #[test]
     fn tor_alone_or_carrying_warp_gets_one_attempt_with_time_for_tor() {
-        let plain = attempt_ladder(&settings_from(r#"{"fastFirstConnect":false}"#));
+        let plain = attempt_ladder(&settings_from(r#"{"fastFirstConnect":false}"#), &[]);
         for core in ["tor", "tor-reverse", "psiphon-reverse"] {
-            let ladder = attempt_ladder(&settings_from(&format!(r#"{{"core":"{core}"}}"#)));
+            let ladder = attempt_ladder(&settings_from(&format!(r#"{{"core":"{core}"}}"#)), &[]);
             assert_eq!(ladder.len(), 1, "{core}");
             assert!(ladder[0].budget > plain[0].budget, "{core}");
         }
@@ -1660,7 +1812,7 @@ mod strategy_tests {
 
     #[test]
     fn tor_inside_warp_keeps_the_fast_ladder_for_warp() {
-        let ladder = attempt_ladder(&settings_from(r#"{"core":"tor-chain"}"#));
+        let ladder = attempt_ladder(&settings_from(r#"{"core":"tor-chain"}"#), &[]);
         assert_eq!(ladder.len(), 2);
         assert_eq!(ladder[0].label, "fast");
     }
@@ -1677,7 +1829,7 @@ mod strategy_tests {
             "balanced".to_string(),
         ];
 
-        let ladder = attempt_ladder(&settings);
+        let ladder = attempt_ladder(&settings, &[]);
         let (staged, staged_arguments) = stage_attempt(&settings, &arguments, &ladder[0]);
 
         assert_eq!(staged.noize(), "off");
@@ -1705,7 +1857,7 @@ mod strategy_tests {
             "balanced".to_string(),
         ];
 
-        let ladder = attempt_ladder(&settings);
+        let ladder = attempt_ladder(&settings, &[]);
         assert_eq!(ladder.len(), 2);
 
         let (fast, fast_arguments) = stage_attempt(&settings, &arguments, &ladder[0]);
@@ -1743,22 +1895,19 @@ mod strategy_tests {
     }
 
     #[test]
-    fn the_environment_follows_the_staged_attempt() {
+    fn the_staged_attempt_rewrites_the_noize_and_scan_flags() {
         let settings = settings_from("{}");
-        let ladder = attempt_ladder(&settings);
-        let (staged, _) = stage_attempt(&settings, &[], &ladder[0]);
+        let ladder = attempt_ladder(&settings, &[]);
+        let arguments = vec![
+            "--scan".to_string(),
+            "balanced".to_string(),
+            "--noize".to_string(),
+            "balanced".to_string(),
+        ];
+        let (staged, staged_arguments) = stage_attempt(&settings, &arguments, &ladder[0]);
 
-        let environment = staged.core_environment();
-        let noize = environment
-            .iter()
-            .find(|(key, _)| key == "AETHER_NOIZE")
-            .map(|(_, value)| value.as_str());
-        let scan = environment
-            .iter()
-            .find(|(key, _)| key == "AETHER_SCAN")
-            .map(|(_, value)| value.as_str());
-
-        assert_eq!(noize, Some("off"));
-        assert_eq!(scan, Some("turbo"));
+        assert_eq!(staged.scan_mode, "turbo");
+        assert_eq!(staged.noize(), "off");
+        assert_eq!(staged_arguments, vec!["--scan", "turbo", "--noize", "off"]);
     }
 }

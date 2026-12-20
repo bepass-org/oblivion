@@ -190,8 +190,6 @@ class DesktopTunnelBackend {
 
   bool get isPrivileged => _bindings.isPrivileged;
 
-  bool get supportsConduit => _bindings.supportsConduit;
-
   void dispose() {
     _poller?.cancel();
     _poller = null;
