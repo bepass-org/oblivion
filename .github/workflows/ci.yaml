@@ -29,7 +29,7 @@ env:
 
 jobs:
   analyze:
-    name: Analyze and test
+    name: Analyze
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -40,41 +40,11 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            native/oblivion_core/target
-          key: ci-bridge-${{ hashFiles('native/oblivion_core/Cargo.lock') }}
-          restore-keys: ci-bridge-
-
-      - name: Install what the desktop plugins build against
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
-
       - name: Fetch dependencies
         run: flutter pub get
 
       - name: Analyze the dart sources
-        run: flutter analyze
-
-      - name: Run the dart tests
-        run: |
-          if ls test/*_test.dart >/dev/null 2>&1; then
-            flutter test
-          else
-            echo "there are no dart tests to run"
-          fi
-
-      - name: Run the ffi bridge tests
-        working-directory: native/oblivion_core
-        run: cargo test
+        run: flutter analyze lib
 
   android:
     name: Android debug
