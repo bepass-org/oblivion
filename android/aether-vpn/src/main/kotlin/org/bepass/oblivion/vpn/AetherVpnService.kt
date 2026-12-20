@@ -15,10 +15,10 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,9 +26,13 @@ class AetherVpnService : VpnService() {
 
     private var tunInterface: ParcelFileDescriptor? = null
     private var core: AetherCore? = null
+    private var xray: XrayCore? = null
+
+    @Volatile
     private var config: TunnelConfig? = null
 
     private var validator: ScheduledExecutorService? = null
+    private var recovery: ScheduledExecutorService? = null
     private var statsPoller: ScheduledExecutorService? = null
     private var hevLogTail: ScheduledExecutorService? = null
 
@@ -37,8 +41,22 @@ class AetherVpnService : VpnService() {
     private val latestStartId = AtomicInteger(0)
     private val session = AtomicInteger(0)
     private val pendingStarts = AtomicInteger(0)
+    private val tunnelUp = AtomicBoolean(false)
+    private val reconnecting = AtomicBoolean(false)
 
+    @Volatile
     private var connectedAtMillis = 0L
+
+    @Volatile
+    private var observedGateway: String? = null
+
+    @Volatile
+    private var lastProblem: String? = null
+
+    @Volatile
+    private var codeWaitUntil = 0L
+
+    private val stageLock = Any()
 
     override fun onCreate() {
         super.onCreate()
@@ -51,20 +69,17 @@ class AetherVpnService : VpnService() {
 
         when (intent?.action) {
             ACTION_START -> {
-                val payload = intent.getBundleExtra(EXTRA_CONFIG)
-                if (payload == null) {
+                val target = intent.getStringExtra(EXTRA_CONFIG)?.let(TunnelConfig::fromJson)
+                if (target == null) {
                     startForegroundNotification(TunnelStage.CONNECTING)
                     requestStop(TunnelStage.FAILED, "missing tunnel configuration")
                     return START_NOT_STICKY
                 }
-
-                val target = TunnelBundle.decode(payload)
-                publish(TunnelStage.CONNECTING, null)
-                startForegroundNotification(TunnelStage.CONNECTING)
-                pendingStarts.incrementAndGet()
-                runCatching { control.execute { startTunnel(target) } }
-                    .onFailure { pendingStarts.decrementAndGet() }
+                TunnelStore.save(this, target)
+                begin(target)
             }
+            ACTION_START_SAVED -> startSaved(fromSystem = false)
+            SERVICE_INTERFACE -> startSaved(fromSystem = true)
             ACTION_STOP -> requestStop(TunnelStage.DISCONNECTED, null)
             else -> {
                 stopForegroundCompat()
@@ -75,16 +90,48 @@ class AetherVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        TunnelBus.log(logSource(), "[-] vpn permission revoked by the system")
+        TunnelBus.log(CORE_TUNNEL, "[-] vpn permission revoked by the system")
         requestStop(TunnelStage.DISCONNECTED, "revoked")
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        control.execute { teardown() }
+        runCatching {
+            control.execute {
+                teardown()
+                if (!TunnelBus.snapshot.stage.isIdle) publish(TunnelStage.DISCONNECTED, null)
+            }
+        }
         control.shutdown()
         TunnelBus.unbindService(this)
         super.onDestroy()
+    }
+
+    private fun startSaved(fromSystem: Boolean) {
+        val running = config
+        val current = TunnelBus.snapshot.stage
+        if (running != null && !current.isIdle) {
+            startForegroundNotification(current, running)
+            return
+        }
+
+        val saved = TunnelStore.load(this)?.let { if (fromSystem) it.asTunnel() else it }
+        startForegroundNotification(TunnelStage.CONNECTING, saved)
+        if (saved == null || prepare(this) != null) {
+            TunnelBus.log(CORE_TUNNEL, "[-] no tunnel has been set up in the app yet, so none was started")
+            stopForegroundCompat()
+            stopSelf(latestStartId.get())
+            return
+        }
+        begin(saved)
+    }
+
+    private fun begin(target: TunnelConfig) {
+        publish(TunnelStage.CONNECTING, null)
+        startForegroundNotification(TunnelStage.CONNECTING, target)
+        pendingStarts.incrementAndGet()
+        runCatching { control.execute { startTunnel(target) } }
+            .onFailure { pendingStarts.decrementAndGet() }
     }
 
     private fun startTunnel(target: TunnelConfig) {
@@ -92,136 +139,190 @@ class AetherVpnService : VpnService() {
         teardown()
         stopping.set(false)
         config = target
-        connectedAtMillis = 0L
-
-        startAetherTunnel(target)
+        observedGateway = target.manualGateway.ifBlank { null }
+        if (target.usesXray) {
+            runXray(target)
+        } else {
+            runAttempt(target, AttemptLadder.of(target), 0)
+        }
     }
 
-    private fun startAetherTunnel(target: TunnelConfig) {
+    private fun runXray(target: TunnelConfig) {
         val generation = session.incrementAndGet()
+        tunnelUp.set(false)
+        reconnecting.set(false)
+        lastProblem = null
+        codeWaitUntil = 0L
+
+        if (target.xrayConfig.isBlank()) {
+            requestStop(TunnelStage.FAILED, "no xray configuration was given", generation)
+            return
+        }
+
+        val workDir = File(filesDir, XRAY_WORK_DIR).apply { mkdirs() }
+        val configFile = File(workDir, XRAY_CONFIG_NAME)
+        val written = runCatching { configFile.writeText(target.xrayConfig) }.isSuccess
+        if (!written) {
+            requestStop(TunnelStage.FAILED, "the xray configuration could not be written", generation)
+            return
+        }
+
+        val runner = XrayCore(
+            context = applicationContext,
+            onLog = { line -> onCoreLine(line, generation) },
+            onExit = { code, problem -> onCoreExit(code, problem, generation) },
+        )
+        xray = runner
+        runner.start(configFile, emptyMap())
+        if (!runner.isRunning) {
+            requestStop(TunnelStage.FAILED, lastProblem ?: "xray could not be started", generation)
+            return
+        }
+
+        validateXray(target, generation)
+    }
+
+    private fun validateXray(target: TunnelConfig, generation: Int) {
+        val scheduler = Executors.newSingleThreadScheduledExecutor()
+        validator = scheduler
+        val deadline = System.currentTimeMillis() + XRAY_VALIDATION_MS
+        var announced = false
+
+        fun tick() {
+            if (!activeCoreIsRunning()) {
+                failSession(generation, lastProblem ?: "xray stopped before the tunnel came up")
+                return
+            }
+            if (!announced) {
+                announced = true
+                publish(TunnelStage.VALIDATING, null)
+            }
+            if (!SocksProbe.reachable(target.socksPort)) {
+                if (System.currentTimeMillis() > deadline) {
+                    scheduler.shutdown()
+                    failSession(generation, "xray did not open a working proxy in time")
+                }
+                return
+            }
+            TunnelBus.log(CORE_TUNNEL, "[+] socks5 proxy answered a real request")
+            scheduler.shutdown()
+            runCatching { control.execute { finishValidation(target, generation) } }
+        }
+
+        scheduler.scheduleWithFixedDelay({
+            if (session.get() != generation) return@scheduleWithFixedDelay
+            try {
+                tick()
+            } catch (error: Exception) {
+                scheduler.shutdown()
+                failSession(generation, "xray validation failed: ${error.message}")
+            }
+        }, 500L, 500L, TimeUnit.MILLISECONDS)
+    }
+
+    private fun runAttempt(target: TunnelConfig, ladder: List<Attempt>, index: Int) {
+        val attempt = ladder[index]
+        val generation = session.incrementAndGet()
+        tunnelUp.set(false)
+        reconnecting.set(false)
+        lastProblem = null
+        codeWaitUntil = 0L
+
+        val arguments = if (ladder.size > 1) {
+            TunnelBus.log(
+                CORE_AETHER,
+                "[*] attempt ${index + 1} of ${ladder.size}: ${attempt.label} strategy, " +
+                    "obfuscation ${attempt.noize}, scan ${attempt.scan}",
+            )
+            AttemptLadder.stage(target.coreArguments, attempt)
+        } else {
+            target.coreArguments
+        }
+
         val runner = AetherCore(
             context = applicationContext,
-            onLog = { line -> TunnelBus.log(line) },
-            onExit = { code, problem ->
-                if (code != 0 && session.get() == generation) {
-                    requestStop(TunnelStage.FAILED, problem ?: "core exited with code $code")
-                }
-            },
+            onLog = { line -> onCoreLine(line, generation) },
+            onExit = { code, problem -> onCoreExit(code, problem, generation) },
         )
         core = runner
         TunnelBus.bindCodeSink(runner::submitLine)
-        runner.start(target.coreArguments, coreEnvironment(target))
-        if (!runner.isRunning) return
+        runner.start(arguments, coreEnvironment(target))
+        if (!runner.isRunning) {
+            requestStop(TunnelStage.FAILED, lastProblem ?: "the core could not be started", generation)
+            return
+        }
 
-        scheduleValidation(target, generation)
+        scheduleValidation(target, ladder, index, generation)
+    }
+
+    private fun onCoreLine(line: String, generation: Int) {
+        TunnelBus.log(line)
+        if (session.get() != generation) return
+
+        TunnelLines.gateway(line)?.let { observedGateway = it }
+
+        if (TunnelLines.asksForLoginCode(line)) {
+            codeWaitUntil = System.currentTimeMillis() + LOGIN_CODE_WAIT_MS
+        }
+
+        if (!tunnelUp.get() || !TunnelLines.dropsTunnel(line)) return
+        val dropped = synchronized(stageLock) {
+            if (session.get() != generation || stopping.get()) return
+            if (!reconnecting.compareAndSet(false, true)) return
+            publish(TunnelStage.RECONNECTING, null)
+            true
+        }
+        if (dropped) {
+            TunnelBus.log(CORE_TUNNEL, "[*] the tunnel dropped, waiting for the core to bring it back")
+            startForegroundNotification(TunnelStage.RECONNECTING)
+            scheduleRecovery(generation)
+        }
+    }
+
+    private fun onCoreExit(code: Int, problem: String?, generation: Int) {
+        if (session.get() != generation) return
+        lastProblem = problem ?: lastProblem
+        if (tunnelUp.get()) {
+            failSession(generation, problem ?: "the core stopped with code $code")
+        }
+    }
+
+    private fun failSession(generation: Int, message: String) {
+        runCatching {
+            control.execute {
+                if (session.get() == generation && !stopping.get()) {
+                    requestStop(TunnelStage.FAILED, message, generation)
+                }
+            }
+        }
     }
 
     private fun coreEnvironment(target: TunnelConfig): Map<String, String> {
         val environment = mutableMapOf(
-            "AETHER_SOCKS" to "${target.aetherBindHost}:${target.aetherSocksPort}",
-            "AETHER_HTTP_PROXY" to "${target.aetherBindHost}:${target.aetherHttpProxyPort}",
-            "AETHER_PROTOCOL" to target.coreProtocol,
-            "AETHER_SCAN" to target.scanMode,
-            "AETHER_IP" to target.ipVersion,
-            "AETHER_LOG_LEVEL" to target.logLevel,
-            "AETHER_QUICK_RECONNECT" to if (target.quickReconnect) "1" else "0",
+            "AETHER_SOCKS" to target.coreBind,
+            "AETHER_NATIVE_LIB_DIR" to applicationInfo.nativeLibraryDir,
+            "AETHER_PSIPHON_DIR" to File(filesDir, PSIPHON_DATA_DIR).absolutePath,
         )
-
-        if (target.noizeChosen) environment["AETHER_NOIZE"] = target.noizeProfile
-        if (target.usesHttp2) environment["AETHER_MASQUE_HTTP2"] = "1"
-        if (target.fragment && !target.runsAlone) {
-            environment["AETHER_MASQUE_H2_FRAGMENT"] = "1"
+        PsiphonBinary.path(applicationContext)?.let { environment["AETHER_PSIPHON_BIN"] = it }
+        psiphonOverlay(target)?.let { environment["AETHER_PSIPHON_CONFIG"] = it }
+        val entries = target.psiphonServerEntries
+        if (entries.isNotBlank() && File(entries).isFile) {
+            environment["AETHER_PSIPHON_SERVER_ENTRIES"] = entries
         }
+        TransportBinary.environment(applicationContext)?.let { environment["AETHER_TOR_PT"] = it }
         if (target.usesMasque && target.innerMtu > 0) {
             environment["AETHER_MASQUE_MTU"] = target.innerMtu.toString()
         }
-        if (target.usesGoolClassic) {
-            environment["AETHER_GOOL_MODE"] = "classic"
-            if (target.wiwOuterPeer.isNotEmpty()) {
-                environment["AETHER_WIW_OUTER_PEER"] = target.wiwOuterPeer
-            }
-            if (target.wiwInnerPeer.isNotEmpty()) {
-                environment["AETHER_WIW_INNER_PEER"] = target.wiwInnerPeer
-            }
-            if (!target.wiwPinned) environment["AETHER_WIW_PEERS"] = "auto"
-        } else if (target.manualGateway.isNotEmpty()) {
-            environment["AETHER_PEER"] = target.manualGateway
-        }
-        if (target.runsPsiphon) {
-            environment["AETHER_PSIPHON"] = target.psiphonWire
-            environment["AETHER_PSIPHON_BIND"] = target.psiphonBindAddress
-            environment["AETHER_PSIPHON_MODE"] = target.psiphonCoreMode
-            if (target.psiphonCountry.isNotBlank()) {
-                environment["AETHER_PSIPHON_REGION"] = target.psiphonCountry
-            }
-            if (target.psiphonCdnIps.isNotBlank()) {
-                environment["AETHER_PSIPHON_CDN_IPS"] = target.psiphonCdnIps
-            }
-            if (target.psiphonCdnSni.isNotBlank()) {
-                environment["AETHER_PSIPHON_CDN_SNI"] = target.psiphonCdnSni
-            }
-            if (target.psiphonCdnSets.isNotBlank()) {
-                environment["AETHER_PSIPHON_CDN_SETS"] = target.psiphonCdnSets
-            }
-            if (target.psiphonServerEntries.isNotBlank() && File(target.psiphonServerEntries).isFile) {
-                environment["AETHER_PSIPHON_SERVER_ENTRIES"] = target.psiphonServerEntries
-            }
-            environment["AETHER_PSIPHON_DIR"] = File(filesDir, PSIPHON_DATA_DIR).absolutePath
-            psiphonBinary()?.let { environment["AETHER_PSIPHON_BIN"] = it }
-            psiphonOverlay(target)?.let { environment["AETHER_PSIPHON_CONFIG"] = it }
-        }
-
-        if (target.usesTor) {
-            environment["AETHER_TOR"] = target.torWire
-            if (target.torWire != "only") {
-                environment["AETHER_TOR_BIND"] = target.torBindAddress
-            }
-            if (target.torRelays.isNotBlank()) {
-                environment["AETHER_TOR_RELAYS"] = target.torRelays
-            }
-            if (target.torBridges.isNotBlank()) {
-                environment["AETHER_TOR_BRIDGES"] = target.torBridges
-            }
-            TransportBinary.environment(applicationContext)?.let {
-                environment["AETHER_TOR_PT"] = it
-            }
-        }
-
-        if (target.exitLoc.isNotBlank()) {
-            environment["AETHER_EXIT_LOC"] = target.exitLoc
-        }
-
-        if (target.perfProfile.isNotBlank()) {
-            environment["AETHER_PERF_PROFILE"] = target.perfProfile
-        }
-        if (target.routeBlock.isNotBlank()) {
-            environment["AETHER_ROUTE_BLOCK"] = target.routeBlock
-        }
-        if (target.routeDirect.isNotBlank()) {
-            environment["AETHER_ROUTE_DIRECT"] = target.routeDirect
-        }
-
-        if (target.usesZeroTrust) {
-            environment["AETHER_TEAM"] = target.team
-            if (target.accessToken.isNotBlank()) {
-                environment["AETHER_ACCESS_TOKEN"] = target.accessToken
-            } else if (target.hasServiceToken) {
-                environment["AETHER_ACCESS_CLIENT_ID"] = target.accessId
-                environment["AETHER_ACCESS_CLIENT_SECRET"] = target.accessSecret
-            }
-            if (target.gatewayProxy) environment["AETHER_GATEWAY"] = "1"
-        }
-
         return environment
     }
-
-    private fun logSource(): String = CORE_AETHER
-
-    private fun psiphonBinary(): String? = PsiphonBinary.path(applicationContext)
 
     private fun psiphonOverlay(target: TunnelConfig): String? = runCatching {
         val overlay = JSONObject()
             .put("DNSResolverAlternateServers", JSONArray(target.dnsServers))
+        when (target.psiphonTactics) {
+            "off" -> overlay.put("DisableTactics", true)
+            "on" -> overlay.put("DisableTactics", false)
+        }
         val directory = File(filesDir, PSIPHON_DATA_DIR).apply { mkdirs() }
         File(directory, PSIPHON_OVERLAY_NAME).apply { writeText(overlay.toString()) }.absolutePath
     }.getOrElse { error ->
@@ -229,91 +330,208 @@ class AetherVpnService : VpnService() {
         null
     }
 
-    private fun activeCoreIsRunning(): Boolean = core?.isRunning == true
+    private fun activeCoreIsRunning(): Boolean =
+        core?.isRunning == true || xray?.isRunning == true
 
-    private fun scheduleValidation(target: TunnelConfig, generation: Int) {
+    private fun carrierName(target: TunnelConfig): String = if (target.torChain) CORE_TOR else CORE_PSIPHON
+
+    private fun scheduleValidation(
+        target: TunnelConfig,
+        ladder: List<Attempt>,
+        index: Int,
+        generation: Int,
+    ) {
+        val attempt = ladder[index]
         val scheduler = Executors.newSingleThreadScheduledExecutor()
         validator = scheduler
 
-        val alone = target.runsAlone
-        val budgetMs = when {
-            target.psiphonOnly -> PSIPHON_VALIDATION_BUDGET_MS
-            target.torOnly -> TOR_VALIDATION_BUDGET_MS
-            else -> validationBudgetMs(target.scanMode) +
-                (if (target.runsPsiphon) PSIPHON_VALIDATION_BUDGET_MS else 0L) +
-                (if (target.usesTor) TOR_VALIDATION_BUDGET_MS else 0L)
-        }
-        val deadline = System.currentTimeMillis() + budgetMs
+        val coreDeadline = System.currentTimeMillis() + attempt.budgetMs
+        val budgetSeconds = attempt.budgetMs / 1000
+        var coreUp = false
+        var carrierDeadline = 0L
         var announcedValidating = false
-        val budgetSeconds = budgetMs / 1000
 
         TunnelBus.log(
-            logSource(),
-            if (alone) {
+            CORE_AETHER,
+            if (target.runsAlone) {
                 "[*] waiting up to ${budgetSeconds}s for the tunnel"
             } else {
-                "[*] waiting up to ${budgetSeconds}s for the tunnel on scan mode ${target.scanMode}"
+                "[*] waiting up to ${budgetSeconds}s for the tunnel on scan mode ${attempt.scan}"
             },
         )
 
-        scheduler.scheduleWithFixedDelay({
-            if (session.get() != generation) return@scheduleWithFixedDelay
+        fun tick() {
             if (!activeCoreIsRunning()) {
-                requestStop(TunnelStage.FAILED, "the core stopped before the tunnel came up")
-                return@scheduleWithFixedDelay
-            }
-
-            if (System.currentTimeMillis() > deadline) {
-                requestStop(
-                    TunnelStage.FAILED,
-                    if (alone) {
-                        "no working tunnel after ${budgetSeconds}s"
-                    } else {
-                        "no working tunnel after ${budgetSeconds}s on scan mode ${target.scanMode}"
-                    },
+                escalateOrFail(
+                    target,
+                    ladder,
+                    index,
+                    generation,
+                    lastProblem ?: "the core stopped before the tunnel came up",
                 )
-                return@scheduleWithFixedDelay
+                return
             }
 
-            if (!announcedValidating) {
-                announcedValidating = true
-                publish(TunnelStage.VALIDATING, null)
-            }
+            val now = System.currentTimeMillis()
 
-            if (!SocksProbe.reachable(target.aetherSocksPort)) return@scheduleWithFixedDelay
+            if (!coreUp) {
+                if (now > coreDeadline && now > codeWaitUntil) {
+                    escalateOrFail(
+                        target,
+                        ladder,
+                        index,
+                        generation,
+                        if (target.runsAlone) {
+                            "no working tunnel after ${budgetSeconds}s"
+                        } else {
+                            "no working tunnel after ${budgetSeconds}s on scan mode ${attempt.scan}"
+                        },
+                    )
+                    return
+                }
+
+                if (!announcedValidating) {
+                    announcedValidating = true
+                    publish(TunnelStage.VALIDATING, null)
+                }
+
+                if (!SocksProbe.reachable(target.aetherSocksPort)) return
+
+                coreUp = true
+                TunnelBus.log(CORE_TUNNEL, "[+] socks5 proxy answered a real request")
+                if (target.carriesInside) {
+                    val carrierBudget = AttemptLadder.carrierBudgetMs(target)
+                    carrierDeadline = now + carrierBudget
+                    TunnelBus.log(
+                        carrierName(target),
+                        "[*] aether is up on ${target.aetherSocksPort}, waiting up to " +
+                            "${carrierBudget / 1000}s for ${carrierName(target)} through it",
+                    )
+                }
+            }
 
             if (target.carriesInside) {
-                if (!SocksProbe.reachable(target.socksPort)) return@scheduleWithFixedDelay
+                if (!SocksProbe.reachable(target.socksPort)) {
+                    if (now > carrierDeadline) {
+                        scheduler.shutdown()
+                        failSession(
+                            generation,
+                            "${carrierName(target)} did not come up through aether within " +
+                                "${AttemptLadder.carrierBudgetMs(target) / 1000}s",
+                        )
+                    }
+                    return
+                }
                 TunnelBus.log(
-                    if (target.torChain) CORE_TOR else CORE_PSIPHON,
-                    "[+] the chain is up: traffic goes through aether, then " +
-                        if (target.torChain) "tor" else "psiphon",
+                    carrierName(target),
+                    "[+] the chain is up: traffic goes through aether, then ${carrierName(target)}",
                 )
             }
 
-            TunnelBus.log(logSource(), "[+] socks5 proxy answered a real request")
-            if (target.proxyOnly) {
-                onTunnelReady(target)
-            } else if (establishTun(target)) {
-                onTunnelReady(target)
-            } else {
-                requestStop(TunnelStage.FAILED, "failed to establish the tun interface")
+            scheduler.shutdown()
+            runCatching { control.execute { finishValidation(target, generation) } }
+        }
+
+        scheduler.scheduleWithFixedDelay({
+            if (session.get() != generation) return@scheduleWithFixedDelay
+            try {
+                tick()
+            } catch (error: Exception) {
+                scheduler.shutdown()
+                failSession(generation, "the tunnel could not be checked: ${error.message}")
             }
         }, 0, VALIDATION_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
-    private fun onTunnelReady(target: TunnelConfig) {
-        validator?.shutdownNow()
-        validator = null
+    private fun finishValidation(target: TunnelConfig, generation: Int) {
+        if (session.get() != generation || stopping.get()) return
+        try {
+            if (!activeCoreIsRunning()) {
+                requestStop(
+                    TunnelStage.FAILED,
+                    lastProblem ?: "the core stopped before the tunnel came up",
+                    generation,
+                )
+                return
+            }
+            if (target.proxyOnly || establishTun(target, generation)) {
+                onTunnelReady(target, generation)
+            } else if (!stopping.get()) {
+                requestStop(TunnelStage.FAILED, "failed to establish the tun interface", generation)
+            }
+        } catch (error: Exception) {
+            requestStop(TunnelStage.FAILED, "the tunnel could not be set up: ${error.message}", generation)
+        }
+    }
 
+    private fun escalateOrFail(
+        target: TunnelConfig,
+        ladder: List<Attempt>,
+        index: Int,
+        generation: Int,
+        reason: String,
+    ) {
+        validator?.shutdown()
+
+        if (index + 1 >= ladder.size || stopping.get()) {
+            failSession(generation, reason)
+            return
+        }
+
+        TunnelBus.log(CORE_AETHER, "[-] $reason")
+        TunnelBus.log(CORE_AETHER, "[*] that strategy did not land, moving on to the next one")
+        runCatching {
+            control.execute {
+                if (session.get() != generation || stopping.get()) return@execute
+                teardown()
+                runAttempt(target, ladder, index + 1)
+            }
+        }
+    }
+
+    private fun onTunnelReady(target: TunnelConfig, generation: Int) {
+        validator = null
         connectedAtMillis = System.currentTimeMillis()
+        tunnelUp.set(true)
+        if (!activeCoreIsRunning()) {
+            requestStop(TunnelStage.FAILED, lastProblem ?: "the core stopped as the tunnel came up", generation)
+            return
+        }
         publish(TunnelStage.CONNECTED, null)
         startForegroundNotification(TunnelStage.CONNECTED)
 
-        if (!target.proxyOnly) startStatsPolling()
+        if (!target.proxyOnly) startStatsPolling(generation)
     }
 
-    private fun establishTun(target: TunnelConfig): Boolean {
+    private fun scheduleRecovery(generation: Int) {
+        val target = config ?: return
+        recovery?.shutdownNow()
+        val scheduler = Executors.newSingleThreadScheduledExecutor()
+        recovery = scheduler
+
+        scheduler.scheduleWithFixedDelay(tick@{
+            if (session.get() != generation || !reconnecting.get()) {
+                scheduler.shutdown()
+                return@tick
+            }
+            if (!SocksProbe.reachable(target.aetherSocksPort)) return@tick
+            if (target.carriesInside && !SocksProbe.reachable(target.socksPort)) return@tick
+
+            scheduler.shutdown()
+            val recovered = synchronized(stageLock) {
+                if (session.get() != generation || stopping.get()) return@tick
+                if (!reconnecting.compareAndSet(true, false)) return@tick
+                publish(TunnelStage.CONNECTED, null)
+                true
+            }
+            if (recovered) {
+                TunnelBus.log(CORE_TUNNEL, "[+] the tunnel is back")
+                startForegroundNotification(TunnelStage.CONNECTED)
+            }
+        }, RECOVERY_INTERVAL_MS, RECOVERY_INTERVAL_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun establishTun(target: TunnelConfig, generation: Int): Boolean {
         val builder = Builder()
             .setSession(SESSION_NAME)
             .setMtu(target.mtu)
@@ -322,12 +540,12 @@ class AetherVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addRoute("::", 0)
 
-        for (resolver in target.dnsServers) {
+        for (resolver in target.tunDnsServers) {
             runCatching { builder.addDnsServer(resolver) }
         }
 
         if (target.allowSelected) {
-            if (!applyAllowList(builder, target)) return false
+            if (!applyAllowList(builder, target, generation)) return false
         } else {
             runCatching { builder.addDisallowedApplication(packageName) }
             if (target.bypassSelected) applyBypassList(builder, target)
@@ -339,7 +557,7 @@ class AetherVpnService : VpnService() {
 
         val descriptor = runCatching { builder.establish() }.getOrNull()
         if (descriptor == null) {
-            TunnelBus.log(logSource(), "[-] the system refused to create the tun interface")
+            TunnelBus.log(CORE_TUNNEL, "[-] the system refused to create the tun interface")
             return false
         }
         tunInterface = descriptor
@@ -354,7 +572,7 @@ class AetherVpnService : VpnService() {
         val started = runCatching {
             TProxyService.start(configFile.absolutePath, descriptor.fd)
         }.getOrElse { error ->
-            TunnelBus.log(logSource(), "[-] hev tunnel failed to start: ${error.message}")
+            TunnelBus.log(CORE_TUNNEL, "[-] hev tunnel failed to start: ${error.message}")
             false
         }
 
@@ -365,7 +583,13 @@ class AetherVpnService : VpnService() {
         }
 
         startHevLogTail(hevLog)
-        TunnelBus.log(logSource(), "[+] tun interface up, routing through 127.0.0.1:${target.socksPort}")
+        if (target.mapDns) {
+            TunnelBus.log(
+                CORE_AETHER,
+                "[+] names are resolved on the device, since ${carrierName(target)} carries no udp",
+            )
+        }
+        TunnelBus.log(CORE_TUNNEL, "[+] tun interface up, routing through 127.0.0.1:${target.socksPort}")
         return true
     }
 
@@ -377,14 +601,14 @@ class AetherVpnService : VpnService() {
                 builder.addDisallowedApplication(bypassed)
                 kept++
             } catch (_: PackageManager.NameNotFoundException) {
-                TunnelBus.log(logSource(), "[-] split tunnel skipped missing package $bypassed")
+                TunnelBus.log(CORE_TUNNEL, "[-] split tunnel skipped missing package $bypassed")
             }
         }
-        TunnelBus.log(logSource(), "[+] split tunnel: $kept apps stay off the tunnel")
+        TunnelBus.log(CORE_TUNNEL, "[+] split tunnel: $kept apps stay off the tunnel")
         return true
     }
 
-    private fun applyAllowList(builder: Builder, target: TunnelConfig): Boolean {
+    private fun applyAllowList(builder: Builder, target: TunnelConfig, generation: Int): Boolean {
         var kept = 0
         for (allowed in target.bypassedApps) {
             if (allowed == packageName) continue
@@ -392,7 +616,7 @@ class AetherVpnService : VpnService() {
                 builder.addAllowedApplication(allowed)
                 kept++
             } catch (_: PackageManager.NameNotFoundException) {
-                TunnelBus.log(logSource(), "[-] split tunnel skipped missing package $allowed")
+                TunnelBus.log(CORE_TUNNEL, "[-] split tunnel skipped missing package $allowed")
             }
         }
 
@@ -400,11 +624,12 @@ class AetherVpnService : VpnService() {
             requestStop(
                 TunnelStage.FAILED,
                 "split tunnel is set to carry only the apps you pick, but none of them are installed",
+                generation,
             )
             return false
         }
 
-        TunnelBus.log(logSource(), "[+] split tunnel: only $kept apps go through the tunnel")
+        TunnelBus.log(CORE_TUNNEL, "[+] split tunnel: only $kept apps go through the tunnel")
         return true
     }
 
@@ -432,59 +657,70 @@ class AetherVpnService : VpnService() {
 
                     if (lines.size > HEV_LOG_BURST) {
                         TunnelBus.log(
-                            "hevtun",
+                            CORE_HEV,
                             "[!] skipped ${lines.size - HEV_LOG_BURST} noisy lines",
                         )
                     }
                     for (line in lines.takeLast(HEV_LOG_BURST)) {
-                        TunnelBus.log("hevtun", line)
+                        TunnelBus.log(CORE_HEV, line)
                     }
                 }
             }
         }, HEV_LOG_INTERVAL_MS, HEV_LOG_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
-    private fun startStatsPolling() {
+    private fun startStatsPolling(generation: Int) {
         val scheduler = Executors.newSingleThreadScheduledExecutor()
         statsPoller = scheduler
         scheduler.scheduleWithFixedDelay({
-            if (stopping.get() || !TProxyService.isRunning()) {
-                return@scheduleWithFixedDelay
+            synchronized(stageLock) {
+                if (session.get() != generation || stopping.get() || reconnecting.get()) {
+                    return@synchronized
+                }
+                if (TProxyService.isRunning()) publish(TunnelStage.CONNECTED, null)
             }
-            publish(TunnelStage.CONNECTED, null)
         }, STATS_INTERVAL_MS, STATS_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
-    private fun requestStop(stage: TunnelStage, message: String?) {
+    private fun requestStop(
+        stage: TunnelStage,
+        message: String?,
+        generation: Int = session.get(),
+    ) {
         if (!stopping.compareAndSet(false, true)) {
             TunnelBus.publish(TunnelBus.snapshot)
             return
         }
 
+        val startId = latestStartId.get()
         publish(TunnelStage.DISCONNECTING, message)
-        runCatching { control.execute { stopTunnel(stage, message) } }
+        runCatching { control.execute { stopTunnel(stage, message, generation, startId) } }
             .onFailure {
                 stopping.set(false)
                 publish(stage, message)
             }
     }
 
-    private fun stopTunnel(stage: TunnelStage, message: String?) {
+    private fun stopTunnel(stage: TunnelStage, message: String?, generation: Int, startId: Int) {
+        if (session.get() != generation) return
         stopping.set(true)
         if (stage == TunnelStage.FAILED && message != null) {
-            TunnelBus.log(logSource(), "[-] $message")
+            TunnelBus.log(CORE_AETHER, "[-] $message")
         }
         teardown()
         if (pendingStarts.get() > 0) return
         publish(stage, message)
-        stopForegroundCompat()
-        stopSelf(latestStartId.get())
+        if (stopSelfResult(startId)) stopForegroundCompat()
     }
 
     private fun teardown() {
         session.incrementAndGet()
+        tunnelUp.set(false)
+        reconnecting.set(false)
         validator?.shutdownNow()
         validator = null
+        recovery?.shutdownNow()
+        recovery = null
         statsPoller?.shutdownNow()
         statsPoller = null
         hevLogTail?.shutdownNow()
@@ -494,6 +730,8 @@ class AetherVpnService : VpnService() {
         TunnelBus.bindCodeSink(null)
         core?.stop()
         core = null
+        xray?.stop()
+        xray = null
 
         tunInterface?.let { descriptor ->
             runCatching { descriptor.close() }
@@ -509,13 +747,14 @@ class AetherVpnService : VpnService() {
         } else {
             TunnelStats.EMPTY
         }
+        val live = stage == TunnelStage.CONNECTED || stage == TunnelStage.RECONNECTING
 
         TunnelBus.publish(
             TunnelSnapshot(
                 stage = stage,
                 stats = stats,
-                gateway = config?.manualGateway?.takeIf { it.isNotBlank() },
-                connectedAtMillis = if (stage == TunnelStage.CONNECTED) connectedAtMillis else 0L,
+                gateway = observedGateway ?: config?.manualGateway?.takeIf { it.isNotBlank() },
+                connectedAtMillis = if (live) connectedAtMillis else 0L,
                 message = message,
             ),
         )
@@ -542,7 +781,7 @@ class AetherVpnService : VpnService() {
         runCatching { applicationInfo.loadLabel(packageManager).toString() }
             .getOrDefault("VPN")
 
-    private fun startForegroundNotification(stage: TunnelStage) {
+    private fun startForegroundNotification(stage: TunnelStage, active: TunnelConfig? = config) {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         val contentIntent = launch?.let {
             PendingIntent.getActivity(
@@ -560,18 +799,19 @@ class AetherVpnService : VpnService() {
         )
 
         val connected = stage == TunnelStage.CONNECTED
-        val title = when (connected) {
-            true -> getString(R.string.tunnel_state_connected)
-            false -> getString(R.string.tunnel_state_connecting)
+        val title = when (stage) {
+            TunnelStage.CONNECTED -> getString(R.string.tunnel_state_connected)
+            TunnelStage.RECONNECTING -> getString(R.string.tunnel_state_reconnecting)
+            else -> getString(R.string.tunnel_state_connecting)
         }
 
-        val body = config?.let { active ->
+        val body = active?.let { running ->
             when (connected) {
                 true -> getString(
                     R.string.tunnel_proxy_at,
-                    "${active.bindHost}:${active.socksPort}",
+                    "${running.bindHost}:${running.socksPort}",
                 )
-                false -> active.statusLabel
+                false -> running.statusLabel
             }
         }
 
@@ -624,6 +864,7 @@ class AetherVpnService : VpnService() {
         private const val TAG = "OblivionVpn"
 
         const val ACTION_START = "org.bepass.oblivion.vpn.START"
+        const val ACTION_START_SAVED = "org.bepass.oblivion.vpn.START_SAVED"
         const val ACTION_STOP = "org.bepass.oblivion.vpn.STOP"
         const val EXTRA_CONFIG = "config"
 
@@ -634,27 +875,19 @@ class AetherVpnService : VpnService() {
         private const val HEV_CONFIG_NAME = "hev-tunnel.yml"
         private const val HEV_LOG_NAME = "hev-tunnel.log"
         private const val CORE_AETHER = "aether"
+        private const val CORE_TUNNEL = "tunnel"
         private const val CORE_PSIPHON = "psiphon"
         private const val CORE_TOR = "tor"
+        private const val CORE_HEV = "hevtun"
         private const val PSIPHON_DATA_DIR = "psiphon"
         private const val PSIPHON_OVERLAY_NAME = "oblivion-psiphon.json"
-        private const val PSIPHON_VALIDATION_BUDGET_MS = 180_000L
-        private const val TOR_VALIDATION_BUDGET_MS = 300_000L
+        private const val XRAY_WORK_DIR = "xray"
+        private const val XRAY_CONFIG_NAME = "config.json"
+        private const val XRAY_VALIDATION_MS = 20_000L
 
-
-        private const val POST_SCAN_HEADROOM_MS = 60_000L
-
-        private fun validationBudgetMs(scanMode: String): Long {
-            val scanBudget = when (scanMode.trim().lowercase()) {
-                "turbo", "fast" -> 45_000L
-                "thorough", "deep", "pro" -> 300_000L
-                "stealth", "quiet" -> 180_000L
-                "ironclad", "real", "verify", "guaranteed" -> 180_000L
-                else -> 120_000L
-            }
-            return scanBudget + POST_SCAN_HEADROOM_MS
-        }
+        private const val LOGIN_CODE_WAIT_MS = 300_000L
         private const val VALIDATION_INTERVAL_MS = 1_000L
+        private const val RECOVERY_INTERVAL_MS = 2_000L
         private const val STATS_INTERVAL_MS = 1_000L
         private const val HEV_LOG_INTERVAL_MS = 500L
         private const val HEV_LOG_BURST = 40
@@ -662,7 +895,13 @@ class AetherVpnService : VpnService() {
         fun start(context: Context, config: TunnelConfig) {
             val intent = Intent(context, AetherVpnService::class.java)
                 .setAction(ACTION_START)
-                .putExtra(EXTRA_CONFIG, TunnelBundle.encode(config))
+                .putExtra(EXTRA_CONFIG, config.toJson())
+            context.startForegroundService(intent)
+        }
+
+        fun startSaved(context: Context) {
+            val intent = Intent(context, AetherVpnService::class.java)
+                .setAction(ACTION_START_SAVED)
             context.startForegroundService(intent)
         }
 

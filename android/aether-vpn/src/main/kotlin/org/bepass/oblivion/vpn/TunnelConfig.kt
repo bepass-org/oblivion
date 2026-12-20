@@ -1,180 +1,72 @@
 package org.bepass.oblivion.vpn
 
-data class TunnelConfig(
-    val psiphon: String,
-    val tor: String,
-    val psiphonCountry: String,
-    val psiphonMode: String,
-    val psiphonCdnIps: String,
-    val psiphonCdnSni: String,
-    val psiphonCdnSets: String,
-    val psiphonServerEntries: String,
-    val psiphonConduitPeers: String,
-    val psiphonRejectCensoredPeers: Boolean,
-    val torRelays: String,
-    val torBridges: String,
-    val exitLoc: String,
-    val protocol: String,
-    val modeLabel: String,
-    val transport: String,
-    val scanMode: String,
-    val obfuscation: String,
-    val noizeProfile: String,
-    val ipVersion: String,
-    val logLevel: String,
-    val perfProfile: String,
-    val endpoint: String,
-    val wiwOuter: String,
-    val wiwInner: String,
-    val socksPort: Int,
-    val allowLan: Boolean,
-    val proxyOnly: Boolean,
-    val tunnelMtu: Int,
-    val coreMtu: Int,
-    val fragment: Boolean,
-    val quickReconnect: Boolean,
-    val splitTunnelMode: String,
-    val bypassedApps: List<String>,
-    val routeBlock: String,
-    val routeDirect: String,
-    val dnsPrimary: String,
-    val dnsSecondary: String,
-    val team: String,
-    val accessToken: String,
-    val accessId: String,
-    val accessSecret: String,
-    val gatewayProxy: Boolean,
+import org.json.JSONArray
+import org.json.JSONObject
+
+class TunnelConfig private constructor(
+    private val settings: JSONObject,
     val coreArguments: List<String>,
 ) {
-    val bindHost: String get() = if (allowLan) "0.0.0.0" else "127.0.0.1"
-
-    val httpProxyPort: Int get() = socksPort + 1
-
-    val usesChain: Boolean get() = psiphon == CARRIER_CHAIN
+    val psiphon: String = text("psiphon", CARRIER_OFF)
+    val tor: String = text("tor", CARRIER_OFF)
+    val effectiveProtocol: String = text("effectiveProtocol", text("protocol", "masque"))
+    val usesMasque: Boolean = flag("usesMasque", effectiveProtocol in MASQUE_CARRIERS)
+    val modeLabel: String = text("modeLabel")
+    val scanMode: String = text("scanMode", "balanced")
+    val obfuscation: String = text("obfuscation", "balanced")
+    val logLevel: String = text("logLevel", "info")
+    val manualGateway: String = text("endpoint").trim()
+    val socksPort: Int = number("socksPort", 1819)
+    val aetherSocksPort: Int = number("aetherSocksPort", socksPort)
+    val allowLan: Boolean = flag("allowLan", false)
+    val proxyOnly: Boolean = flag("proxyOnly", false)
+    val tunnelMtu: Int = number("tunnelMtu", TUN_MTU)
+    val coreMtu: Int = number("coreMtu", 0)
+    val mapDns: Boolean = flag("mapDns", false)
+    val fastFirstConnect: Boolean = flag("fastFirstConnect", true)
+    val splitTunnelMode: String = text("splitTunnelMode", "disabled")
+    val bypassedApps: List<String> = list("bypassedApps")
+    val psiphonServerEntries: String = text("psiphonServerEntries")
+    val psiphonTactics: String = text("psiphonTactics", "auto")
+    val engine: String = text("engine", "aether")
+    val xrayConfig: String = text("xrayConfig")
+    val dnsServers: List<String> = list("dnsServers")
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .distinct()
+        .ifEmpty { listOf("1.1.1.1", "1.0.0.1") }
 
     val psiphonOnly: Boolean get() = psiphon == CARRIER_ONLY
-
+    val usesChain: Boolean get() = psiphon == CARRIER_CHAIN
     val psiphonReverse: Boolean get() = psiphon == CARRIER_REVERSE
-
     val torOnly: Boolean get() = tor == CARRIER_ONLY
-
     val torChain: Boolean get() = tor == CARRIER_CHAIN
-
     val torReverse: Boolean get() = tor == CARRIER_REVERSE
-
-    val runsAether: Boolean get() = true
-
-    val runsPsiphon: Boolean get() = psiphonOnly || usesChain || psiphonReverse
-
+    val runsPsiphon: Boolean get() = psiphon != CARRIER_OFF
+    val usesTor: Boolean get() = tor != CARRIER_OFF
+    val usesXray: Boolean get() = engine == "xray"
     val runsAlone: Boolean get() = psiphonOnly || torOnly
-
     val carriesInside: Boolean get() = usesChain || torChain
-
     val dialsThrough: Boolean get() = psiphonReverse || torReverse
 
-    val aetherSocksPort: Int
-        get() = when {
-            !carriesInside -> socksPort
-            socksPort + 11 <= 65535 -> socksPort + 10
-            else -> socksPort - 10
-        }
-
-    val aetherHttpProxyPort: Int get() = aetherSocksPort + 1
-
-    val aetherBindHost: String
-        get() = if (allowLan && !carriesInside) "0.0.0.0" else "127.0.0.1"
-
-    val chainUpstreamUrl: String get() = "socks5://127.0.0.1:$aetherSocksPort"
-
+    val bindHost: String get() = if (allowLan) "0.0.0.0" else "127.0.0.1"
+    val coreBind: String get() = argumentAfter("--bind") ?: "127.0.0.1:$aetherSocksPort"
     val bypassSelected: Boolean get() = splitTunnelMode == "bypassSelected"
-
     val allowSelected: Boolean get() = splitTunnelMode == "onlySelected"
-
-    val usesZeroTrust: Boolean get() = team.isNotBlank()
-
-    val effectiveProtocol: String
-        get() = if (dialsThrough && protocol in NEEDS_UDP) "masque" else protocol
-
-    val usesGool: Boolean get() = effectiveProtocol == "gool"
-
-    val usesGoolClassic: Boolean get() = effectiveProtocol == PROTOCOL_GOOL_CLASSIC
-
-    val coreProtocol: String get() = if (usesGoolClassic) "gool" else effectiveProtocol
-
-    val usesMim: Boolean get() = effectiveProtocol == "mim"
-
-    val usesMasque: Boolean get() = effectiveProtocol == "masque" || usesMim
-
-    val masqueCarrier: Boolean get() = usesMasque || usesGool
-
-    val usesHttp2: Boolean get() = masqueCarrier && (transport == "h2" || dialsThrough)
-
-    val torWire: String
-        get() = when {
-            torOnly -> "only"
-            torChain -> "chain"
-            torReverse -> "reverse"
-            else -> ""
-        }
-
-    val usesTor: Boolean get() = torWire.isNotEmpty()
-
-    val psiphonWire: String
-        get() = when {
-            psiphonOnly -> "only"
-            usesChain -> "chain"
-            psiphonReverse -> "reverse"
-            else -> ""
-        }
-
-    val carrierSidePort: Int get() = aetherHttpProxyPort + 1
-
-    val psiphonListenHost: String get() = if (allowLan) "0.0.0.0" else "127.0.0.1"
-
-    val torBindAddress: String
-        get() = if (torChain) "$psiphonListenHost:$socksPort" else "127.0.0.1:$carrierSidePort"
-
-    val psiphonBindAddress: String
-        get() = if (psiphonReverse) "127.0.0.1:$carrierSidePort" else "$psiphonListenHost:$socksPort"
-
-    val psiphonCoreMode: String
-        get() = when (psiphonMode.trim().lowercase()) {
-            "cdn" -> "cdn"
-            "direct" -> "direct"
-            else -> "auto"
-        }
-
-    val wiwOuterPeer: String get() = if (usesGoolClassic) wiwOuter.trim() else ""
-
-    val wiwInnerPeer: String get() = if (usesGoolClassic) wiwInner.trim() else ""
-
-    val manualGateway: String get() = if (usesGoolClassic) "" else endpoint.trim()
-
-    val statusLabel: String get() = modeLabel.ifBlank { protocol.uppercase() }
-
-    val noizeChosen: Boolean get() = noizeProfile.isNotBlank() && noizeProfile != NOIZE_AUTO
-
-    val wiwPinned: Boolean get() = wiwOuterPeer.isNotEmpty() || wiwInnerPeer.isNotEmpty()
-
-    val dnsServers: List<String>
-        get() {
-            val resolvers = listOf(dnsPrimary, dnsSecondary)
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-            return resolvers.ifEmpty { listOf("1.1.1.1", "1.0.0.1") }
-        }
-
-    val hasServiceToken: Boolean
-        get() = accessId.isNotBlank() && accessSecret.isNotBlank()
-
+    val statusLabel: String get() = modeLabel.ifBlank { effectiveProtocol.uppercase() }
     val mtu: Int get() = tunnelMtu.coerceIn(TUN_MTU_MIN, TUN_MTU_MAX)
+    val innerMtu: Int get() = if (coreMtu in CORE_MTU_MIN..CORE_MTU_MAX) coreMtu else 0
+    val tunDnsServers: List<String> get() = if (mapDns) listOf(MAP_DNS_ADDRESS) else dnsServers
 
-    val innerMtu: Int
-        get() = when {
-            coreMtu in CORE_MTU_MIN..CORE_MTU_MAX -> coreMtu
-            else -> 0
-        }
+    fun withArguments(arguments: List<String>): TunnelConfig = TunnelConfig(settings, arguments)
+
+    fun asTunnel(): TunnelConfig =
+        if (!proxyOnly) this else TunnelConfig(JSONObject(settings.toString()).put("proxyOnly", false), coreArguments)
+
+    fun toJson(): String = JSONObject()
+        .put("settings", settings)
+        .put("arguments", JSONArray(coreArguments))
+        .toString()
 
     fun hevYaml(logPath: String? = null): String = buildString {
         appendLine("tunnel:")
@@ -186,6 +78,14 @@ data class TunnelConfig(
         appendLine("  port: $socksPort")
         appendLine("  address: 127.0.0.1")
         appendLine("  udp: 'udp'")
+        if (mapDns) {
+            appendLine("mapdns:")
+            appendLine("  address: $MAP_DNS_ADDRESS")
+            appendLine("  port: 53")
+            appendLine("  network: $MAP_DNS_NETWORK")
+            appendLine("  netmask: $MAP_DNS_NETMASK")
+            appendLine("  cache-size: 10000")
+        }
         appendLine("misc:")
         appendLine("  task-stack-size: 20480")
         appendLine("  tcp-buffer-size: 8192")
@@ -201,14 +101,31 @@ data class TunnelConfig(
         else -> "warn"
     }
 
+    private fun argumentAfter(flag: String): String? {
+        val at = coreArguments.indexOf(flag)
+        return if (at >= 0 && at + 1 < coreArguments.size) coreArguments[at + 1] else null
+    }
+
+    private fun text(key: String, fallback: String = ""): String =
+        settings.opt(key) as? String ?: fallback
+
+    private fun flag(key: String, fallback: Boolean): Boolean =
+        settings.opt(key) as? Boolean ?: fallback
+
+    private fun number(key: String, fallback: Int): Int =
+        (settings.opt(key) as? Number)?.toInt() ?: fallback
+
+    private fun list(key: String): List<String> {
+        val raw = settings.optJSONArray(key) ?: return emptyList()
+        return List(raw.length()) { raw.optString(it) }.filter(String::isNotEmpty)
+    }
+
     companion object {
         const val CARRIER_OFF = "off"
         const val CARRIER_CHAIN = "chain"
         const val CARRIER_REVERSE = "reverse"
         const val CARRIER_ONLY = "only"
-        const val PROTOCOL_GOOL_CLASSIC = "gool-classic"
-        const val NOIZE_AUTO = "auto"
-        private val NEEDS_UDP = setOf("wg", "wireguard", PROTOCOL_GOOL_CLASSIC)
+        private val MASQUE_CARRIERS = setOf("masque", "mim", "gool")
 
         const val TUN_MTU = 1500
         const val TUN_MTU_MIN = 1280
@@ -219,59 +136,20 @@ data class TunnelConfig(
         const val TUN_IPV6 = "fc00::1"
         const val TUN_IPV4_PREFIX = 30
         const val TUN_IPV6_PREFIX = 126
+        const val MAP_DNS_ADDRESS = "198.18.0.2"
+        const val MAP_DNS_NETWORK = "198.18.128.0"
+        const val MAP_DNS_NETMASK = "255.255.128.0"
 
-        @Suppress("UNCHECKED_CAST")
-        fun fromMap(settings: Map<String, Any?>, arguments: List<String>): TunnelConfig {
-            fun str(key: String, fallback: String = "") = settings[key] as? String ?: fallback
-            fun bool(key: String, fallback: Boolean = false) = settings[key] as? Boolean ?: fallback
-            fun int(key: String, fallback: Int) = (settings[key] as? Number)?.toInt() ?: fallback
+        fun fromMap(settings: Map<String, Any?>, arguments: List<String>): TunnelConfig =
+            TunnelConfig(JSONObject(settings), arguments)
 
-            return TunnelConfig(
-                psiphon = str("psiphon", CARRIER_OFF),
-                tor = str("tor", CARRIER_OFF),
-                psiphonCountry = str("psiphonCountry"),
-                psiphonMode = str("psiphonMode", "auto"),
-                psiphonCdnIps = str("psiphonCdnIps"),
-                psiphonCdnSni = str("psiphonCdnSni"),
-                psiphonCdnSets = str("psiphonCdnSets"),
-                psiphonServerEntries = str("psiphonServerEntries"),
-                psiphonConduitPeers = str("psiphonConduitPeers", "auto"),
-                psiphonRejectCensoredPeers = bool("psiphonRejectCensoredPeers", true),
-                torRelays = str("torRelays", "auto"),
-                torBridges = str("torBridges"),
-                exitLoc = str("exitLoc"),
-                protocol = str("protocol", "masque"),
-                modeLabel = str("modeLabel"),
-                transport = str("transport", "h3"),
-                scanMode = str("scanMode", "balanced"),
-                obfuscation = str("obfuscation", "balanced"),
-                noizeProfile = str("noizeProfile", str("obfuscation", "balanced")),
-                ipVersion = str("ipVersion", "both"),
-                logLevel = str("logLevel", "info"),
-                perfProfile = str("perfProfile"),
-                endpoint = str("endpoint"),
-                wiwOuter = str("wiwOuter"),
-                wiwInner = str("wiwInner"),
-                socksPort = int("socksPort", 1819),
-                allowLan = bool("allowLan"),
-                proxyOnly = bool("proxyOnly"),
-                tunnelMtu = int("tunnelMtu", TUN_MTU),
-                coreMtu = int("coreMtu", 0),
-                fragment = bool("fragment"),
-                quickReconnect = bool("quickReconnect", true),
-                splitTunnelMode = str("splitTunnelMode", "disabled"),
-                bypassedApps = (settings["bypassedApps"] as? List<String>) ?: emptyList(),
-                routeBlock = str("routeBlock"),
-                routeDirect = str("routeDirect"),
-                dnsPrimary = str("dnsPrimary", "1.1.1.1"),
-                dnsSecondary = str("dnsSecondary", "1.0.0.1"),
-                team = str("team"),
-                accessToken = str("accessToken"),
-                accessId = str("accessId"),
-                accessSecret = str("accessSecret"),
-                gatewayProxy = bool("gatewayProxy"),
-                coreArguments = arguments,
+        fun fromJson(raw: String): TunnelConfig? = runCatching {
+            val stored = JSONObject(raw)
+            val arguments = stored.getJSONArray("arguments")
+            TunnelConfig(
+                stored.getJSONObject("settings"),
+                List(arguments.length()) { arguments.getString(it) },
             )
-        }
+        }.getOrNull()
     }
 }

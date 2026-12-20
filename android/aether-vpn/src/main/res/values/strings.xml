@@ -4,6 +4,9 @@
     <string name="tunnel_channel_description">Shows whether the tunnel is running</string>
     <string name="tunnel_state_connecting">Connecting…</string>
     <string name="tunnel_state_connected">Connected</string>
+    <string name="tunnel_state_reconnecting">Reconnecting…</string>
+    <string name="tile_label">Oblivion</string>
+    <string name="tile_state_off">Not connected</string>
     <string name="tunnel_action_disconnect">Disconnect</string>
     <string name="tunnel_proxy_at">SOCKS5 on %1$s</string>
 </resources>

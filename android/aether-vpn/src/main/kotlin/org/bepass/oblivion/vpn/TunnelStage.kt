@@ -4,6 +4,7 @@ enum class TunnelStage(val wire: String) {
     DISCONNECTED("disconnected"),
     CONNECTING("connecting"),
     VALIDATING("validating"),
+    RECONNECTING("reconnecting"),
     CONNECTED("connected"),
     DISCONNECTING("disconnecting"),
     FAILED("failed");

@@ -2,6 +2,10 @@ package org.bepass.oblivion.vpn
 
 import android.content.Context
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
 
 object TunnelBus {
@@ -74,11 +78,18 @@ object TunnelBus {
     }
 
     fun log(line: String) {
+        val stamped = "${stamp()} $line"
         for (listener in logListeners) {
-            runCatching { listener(line) }
+            runCatching { listener(stamped) }
         }
-        appendToFile(line)
+        appendToFile(stamped)
     }
+
+    private val stampFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+
+    private fun stamp(): String = synchronized(stampFormat) { stampFormat.format(Date()) }
 
     @Synchronized
     private fun appendToFile(line: String) {
