@@ -1,10 +1,11 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/tunnel_providers.dart';
 import '../widgets/pickers.dart';
+import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/settings_list.dart';
 
@@ -36,6 +37,9 @@ class ZeroTrustScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 32),
               children: <Widget>[
                 ScreenHeader(title: l10n.zeroTrust),
+                const ReconnectBanner(
+                  margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: Text(

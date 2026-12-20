@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -8,33 +8,20 @@ import '../providers/app_providers.dart';
 import '../providers/tunnel_providers.dart';
 import '../widgets/flag_icon.dart';
 import '../widgets/pickers.dart';
+import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/settings_list.dart';
 
 String psiphonModeTitle(L10n l10n, PsiphonMode value) => switch (value) {
   PsiphonMode.auto => l10n.psiphonModeAuto,
   PsiphonMode.cdn => l10n.psiphonModeCdn,
-  PsiphonMode.conduit => l10n.psiphonModeConduit,
   PsiphonMode.direct => l10n.psiphonModeDirect,
 };
 
 String psiphonModeDesc(L10n l10n, PsiphonMode value) => switch (value) {
   PsiphonMode.auto => l10n.psiphonModeAutoDesc,
   PsiphonMode.cdn => l10n.psiphonModeCdnDesc,
-  PsiphonMode.conduit => l10n.psiphonModeConduitDesc,
   PsiphonMode.direct => l10n.psiphonModeDirectDesc,
-};
-
-String conduitPeersTitle(L10n l10n, ConduitPeers value) => switch (value) {
-  ConduitPeers.auto => l10n.psiphonConduitPeersAuto,
-  ConduitPeers.private => l10n.psiphonConduitPeersPrivate,
-  ConduitPeers.public => l10n.psiphonConduitPeersPublic,
-};
-
-String conduitPeersDesc(L10n l10n, ConduitPeers value) => switch (value) {
-  ConduitPeers.auto => l10n.psiphonConduitPeersAutoDesc,
-  ConduitPeers.private => l10n.psiphonConduitPeersPrivateDesc,
-  ConduitPeers.public => l10n.psiphonConduitPeersPublicDesc,
 };
 
 class PsiphonScreen extends ConsumerWidget {
@@ -54,9 +41,6 @@ class PsiphonScreen extends ConsumerWidget {
       if (country.isNotEmpty) country,
     }.toList()..sort();
     final tunnelIdle = ref.watch(tunnelProvider).stage.isIdle;
-    final capability = ref.watch(tunnelCapabilityProvider).value;
-    final conduitReady = capability?.conduit ?? true;
-    final onConduit = settings.psiphonUsesConduit;
 
     return CupertinoPageScaffold(
       backgroundColor: palette.canvas,
@@ -69,6 +53,9 @@ class PsiphonScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 32),
               children: <Widget>[
                 ScreenHeader(title: l10n.psiphonSettings),
+                const ReconnectBanner(
+                  margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                ),
                 SettingsGroup(
                   children: <Widget>[
                     if (settings.usesChain)
@@ -76,37 +63,34 @@ class PsiphonScreen extends ConsumerWidget {
                         title: l10n.placePsiphonChain,
                         subtitle: l10n.chainNeedsTcp,
                       ),
-                    if (onConduit && !conduitReady)
+                    if (settings.usesPsiphonHelper)
                       SettingsRow(
-                        title: l10n.psiphonModeConduit,
-                        subtitle: l10n.psiphonConduitUnavailable,
-                        destructive: true,
+                        title: l10n.psiphonHelperTitle,
+                        subtitle: l10n.psiphonHelperDesc(
+                          settings.handshakeViaValue,
+                        ),
                       ),
-                    SettingsRow(
-                      title: l10n.psiphonCountry,
-                      subtitle: onConduit
-                          ? l10n.psiphonCountryIgnoredOnConduit
-                          : l10n.psiphonCountryDesc,
-                      enabled: !onConduit,
-                      value: country.isEmpty
-                          ? l10n.psiphonCountryAuto
-                          : country,
-                      trailing: country.isEmpty
-                          ? null
-                          : FlagIcon(countryCode: country),
-                      onTap: onConduit
-                          ? null
-                          : () => showCountrySheet(
-                              context: context,
-                              title: l10n.psiphonCountry,
-                              selected: country,
-                              autoLabel: l10n.psiphonCountryAuto,
-                              countryCodes: countries,
-                              onSelected: (value) => controller.update(
-                                (s) => s.copyWith(psiphonCountry: value),
-                              ),
-                            ),
-                    ),
+                    if (settings.usesPsiphon)
+                      SettingsRow(
+                        title: l10n.psiphonCountry,
+                        subtitle: l10n.psiphonCountryDesc,
+                        value: country.isEmpty
+                            ? l10n.psiphonCountryAuto
+                            : country,
+                        trailing: country.isEmpty
+                            ? null
+                            : FlagIcon(countryCode: country),
+                        onTap: () => showCountrySheet(
+                          context: context,
+                          title: l10n.psiphonCountry,
+                          selected: country,
+                          autoLabel: l10n.psiphonCountryAuto,
+                          countryCodes: countries,
+                          onSelected: (value) => controller.update(
+                            (s) => s.copyWith(psiphonCountry: value),
+                          ),
+                        ),
+                      ),
                     SettingsRow(
                       title: l10n.psiphonMode,
                       subtitle: psiphonModeDesc(l10n, settings.psiphonMode),
@@ -116,11 +100,6 @@ class PsiphonScreen extends ConsumerWidget {
                         title: l10n.psiphonMode,
                         selected: settings.psiphonMode,
                         options: PsiphonMode.values
-                            .where(
-                              (value) =>
-                                  value != PsiphonMode.conduit ||
-                                  (!settings.usesChain && conduitReady),
-                            )
                             .map(
                               (value) => PickerOption<PsiphonMode>(
                                 value: value,
@@ -131,6 +110,32 @@ class PsiphonScreen extends ConsumerWidget {
                             .toList(),
                         onSelected: (value) => controller.update(
                           (s) => s.copyWith(psiphonMode: value),
+                        ),
+                      ),
+                    ),
+                    SettingsRow(
+                      title: l10n.psiphonTactics,
+                      subtitle: psiphonTacticsDesc(
+                        l10n,
+                        settings.psiphonTactics,
+                      ),
+                      value: psiphonTacticsTitle(l10n, settings.psiphonTactics),
+                      onTap: () => showChoiceSheet<PsiphonTactics>(
+                        context: context,
+                        title: l10n.psiphonTactics,
+                        message: l10n.psiphonTacticsDesc,
+                        selected: settings.psiphonTactics,
+                        options: PsiphonTactics.values
+                            .map(
+                              (value) => PickerOption<PsiphonTactics>(
+                                value: value,
+                                title: psiphonTacticsTitle(l10n, value),
+                                subtitle: psiphonTacticsDesc(l10n, value),
+                              ),
+                            )
+                            .toList(),
+                        onSelected: (value) => controller.update(
+                          (s) => s.copyWith(psiphonTactics: value),
                         ),
                       ),
                     ),
@@ -158,24 +163,25 @@ class PsiphonScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      SettingsRow(
-                        title: l10n.psiphonCdnSni,
-                        subtitle: l10n.psiphonCdnSniDesc,
-                        value: describeList(settings.psiphonCdnSni),
-                        onTap: () => showTextEditorSheet(
-                          context: context,
+                      if (settings.psiphonCdnIps.trim().isNotEmpty)
+                        SettingsRow(
                           title: l10n.psiphonCdnSni,
-                          description: l10n.psiphonCdnSniDesc,
-                          initial: settings.psiphonCdnSni,
-                          multiline: true,
-                          placeholder: 'www.example.com',
-                          cancelLabel: l10n.cancel,
-                          saveLabel: l10n.save,
-                          onSaved: (value) => controller.update(
-                            (s) => s.copyWith(psiphonCdnSni: value.trim()),
+                          subtitle: l10n.psiphonCdnSniDesc,
+                          value: describeList(settings.psiphonCdnSni),
+                          onTap: () => showTextEditorSheet(
+                            context: context,
+                            title: l10n.psiphonCdnSni,
+                            description: l10n.psiphonCdnSniDesc,
+                            initial: settings.psiphonCdnSni,
+                            multiline: true,
+                            placeholder: 'www.example.com',
+                            cancelLabel: l10n.cancel,
+                            saveLabel: l10n.save,
+                            onSaved: (value) => controller.update(
+                              (s) => s.copyWith(psiphonCdnSni: value.trim()),
+                            ),
                           ),
                         ),
-                      ),
                       SettingsRow(
                         title: l10n.psiphonCdnSets,
                         subtitle: l10n.psiphonCdnSetsDesc,
@@ -227,51 +233,6 @@ class PsiphonScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                if (settings.psiphonUsesConduit)
-                  SettingsGroup(
-                    header: l10n.psiphonModeConduit,
-                    children: <Widget>[
-                      SettingsRow(
-                        title: l10n.psiphonConduitPeers,
-                        subtitle: conduitPeersDesc(
-                          l10n,
-                          settings.psiphonConduitPeers,
-                        ),
-                        value: conduitPeersTitle(
-                          l10n,
-                          settings.psiphonConduitPeers,
-                        ),
-                        onTap: () => showChoiceSheet<ConduitPeers>(
-                          context: context,
-                          title: l10n.psiphonConduitPeers,
-                          selected: settings.psiphonConduitPeers,
-                          options: ConduitPeers.values
-                              .map(
-                                (value) => PickerOption<ConduitPeers>(
-                                  value: value,
-                                  title: conduitPeersTitle(l10n, value),
-                                  subtitle: conduitPeersDesc(l10n, value),
-                                ),
-                              )
-                              .toList(),
-                          onSelected: (value) => controller.update(
-                            (s) => s.copyWith(psiphonConduitPeers: value),
-                          ),
-                        ),
-                      ),
-                      SettingsRow(
-                        title: l10n.psiphonRejectCensoredPeers,
-                        subtitle: l10n.psiphonRejectCensoredPeersDesc,
-                        trailing: AppSwitch(
-                          value: settings.psiphonRejectCensoredPeers,
-                          onChanged: (value) => controller.update(
-                            (s) =>
-                                s.copyWith(psiphonRejectCensoredPeers: value),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
               ],
             ),
           ),
@@ -306,6 +267,18 @@ class PsiphonScreen extends ConsumerWidget {
     );
   }
 }
+
+String psiphonTacticsTitle(L10n l10n, PsiphonTactics value) => switch (value) {
+  PsiphonTactics.auto => l10n.endpointAuto,
+  PsiphonTactics.off => l10n.valueOff,
+  PsiphonTactics.on => l10n.valueOn,
+};
+
+String psiphonTacticsDesc(L10n l10n, PsiphonTactics value) => switch (value) {
+  PsiphonTactics.auto => l10n.psiphonTacticsAutoDesc,
+  PsiphonTactics.off => l10n.psiphonTacticsOffDesc,
+  PsiphonTactics.on => l10n.psiphonTacticsOnDesc,
+};
 
 String cdnSetsSummary(L10n l10n, TunnelSettings settings) {
   final sets = settings.psiphonCdnSetList;

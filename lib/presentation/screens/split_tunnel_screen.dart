@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -11,6 +11,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../providers/tunnel_providers.dart';
 import '../widgets/pickers.dart';
+import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/settings_list.dart';
 
@@ -26,20 +27,20 @@ String splitModeDesc(L10n l10n, SplitTunnelMode value) => switch (value) {
   SplitTunnelMode.onlySelected => l10n.splitTunnelWhitelistDesc,
 };
 
-final _showSystemAppsProvider = StateProvider<bool>((ref) => false);
+final _showSystemAppsProvider = NotifierProvider<Flag, bool>(Flag.new);
 
 final _appIconCacheProvider = Provider.autoDispose<AppIconCache>((ref) {
   return AppIconCache(ref.watch(tunnelChannelProvider));
 });
 
-class _AppEntry {
-  const _AppEntry(this.app, this.searchKey);
+class AppEntry {
+  const AppEntry(this.app, this.searchKey);
 
   final InstalledApp app;
   final String searchKey;
 }
 
-final _installedAppsProvider = FutureProvider<List<_AppEntry>>((ref) async {
+final installedAppsProvider = FutureProvider<List<AppEntry>>((ref) async {
   final includeSystem = ref.watch(_showSystemAppsProvider);
 
   try {
@@ -47,9 +48,9 @@ final _installedAppsProvider = FutureProvider<List<_AppEntry>>((ref) async {
         .watch(tunnelChannelProvider)
         .installedApps(includeSystem: includeSystem);
 
-    final entries = <_AppEntry>[
+    final entries = <AppEntry>[
       for (final app in apps)
-        _AppEntry(
+        AppEntry(
           app,
           '${app.label.toLowerCase()} ${app.packageName.toLowerCase()}',
         ),
@@ -57,9 +58,19 @@ final _installedAppsProvider = FutureProvider<List<_AppEntry>>((ref) async {
     entries.sort((a, b) => a.searchKey.compareTo(b.searchKey));
     return entries;
   } catch (_) {
-    return const <_AppEntry>[];
+    return const <AppEntry>[];
   }
 });
+
+List<AppEntry> pickedFirst(List<AppEntry> entries, Set<String> picked) {
+  if (picked.isEmpty) return entries;
+  return <AppEntry>[
+    for (final entry in entries)
+      if (picked.contains(entry.app.packageName)) entry,
+    for (final entry in entries)
+      if (!picked.contains(entry.app.packageName)) entry,
+  ];
+}
 
 class SplitTunnelScreen extends ConsumerStatefulWidget {
   const SplitTunnelScreen({super.key});
@@ -70,11 +81,15 @@ class SplitTunnelScreen extends ConsumerStatefulWidget {
 
 class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
   final ValueNotifier<String> _query = ValueNotifier<String>('');
+  late final Set<String> _pickedWhenOpened = ref
+      .read(tunnelSettingsProvider)
+      .bypassedApps
+      .toSet();
 
   @override
   void initState() {
     super.initState();
-    ref.invalidate(_installedAppsProvider);
+    ref.invalidate(installedAppsProvider);
   }
 
   @override
@@ -96,7 +111,7 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
     );
     final controller = ref.read(tunnelSettingsProvider.notifier);
     final showSystem = ref.watch(_showSystemAppsProvider);
-    final apps = ref.watch(_installedAppsProvider);
+    final apps = ref.watch(installedAppsProvider);
     final icons = ref.watch(_appIconCacheProvider);
 
     final enabled = mode.picksApps;
@@ -112,6 +127,9 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
             child: Column(
               children: <Widget>[
                 ScreenHeader(title: l10n.splitTunnel),
+                const ReconnectBanner(
+                  margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                ),
                 SettingsGroup(
                   children: <Widget>[
                     SettingsRow(
@@ -154,13 +172,7 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
                       trailing: AppSwitch(
                         value: showSystem,
                         onChanged: enabled
-                            ? (value) =>
-                                  ref
-                                          .read(
-                                            _showSystemAppsProvider.notifier,
-                                          )
-                                          .state =
-                                      value
+                            ? ref.read(_showSystemAppsProvider.notifier).set
                             : null,
                       ),
                     ),
@@ -208,12 +220,15 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
                     data: (list) => ValueListenableBuilder<String>(
                       valueListenable: _query,
                       builder: (_, query, _) => _AppList(
-                        entries: query.isEmpty
-                            ? list
-                            : <_AppEntry>[
-                                for (final entry in list)
-                                  if (entry.searchKey.contains(query)) entry,
-                              ],
+                        entries: pickedFirst(
+                          query.isEmpty
+                              ? list
+                              : <AppEntry>[
+                                  for (final entry in list)
+                                    if (entry.searchKey.contains(query)) entry,
+                                ],
+                          _pickedWhenOpened,
+                        ),
                         bypassed: bypassed,
                         enabled: enabled,
                         emptyLabel: l10n.logsFilterEmpty,
@@ -242,7 +257,7 @@ class _AppList extends StatelessWidget {
     required this.icons,
   });
 
-  final List<_AppEntry> entries;
+  final List<AppEntry> entries;
   final Set<String> bypassed;
   final bool enabled;
   final String emptyLabel;

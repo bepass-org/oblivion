@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -10,16 +10,49 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/tunnel_providers.dart';
 import '../widgets/mtu_optimizer_sheet.dart';
 import '../widgets/pickers.dart';
+import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/settings_list.dart';
+import 'core_command_screen.dart';
 import 'settings_screen.dart';
+import 'tls_details_screen.dart';
 
 String fingerprintTitle(L10n l10n, TlsFingerprint value) => switch (value) {
   TlsFingerprint.chrome => l10n.fingerprintChrome,
+  TlsFingerprint.chrome120 => l10n.fingerprintChrome120,
   TlsFingerprint.firefox => l10n.fingerprintFirefox,
   TlsFingerprint.semiPython => l10n.fingerprintSemiPython,
   TlsFingerprint.go => l10n.fingerprintGo,
   TlsFingerprint.custom => l10n.fingerprintCustom,
+};
+
+String fingerprintDesc(L10n l10n, TlsFingerprint value) => switch (value) {
+  TlsFingerprint.chrome => l10n.fingerprintChromeDesc,
+  TlsFingerprint.chrome120 => l10n.fingerprintChrome120Desc,
+  TlsFingerprint.firefox => l10n.fingerprintFirefoxDesc,
+  TlsFingerprint.semiPython => l10n.fingerprintSemiPythonDesc,
+  TlsFingerprint.go => l10n.fingerprintGoDesc,
+  TlsFingerprint.custom => l10n.fingerprintCustomDesc,
+};
+
+List<PickerOption<String>> _presets(
+  Iterable<String> values,
+) => <PickerOption<String>>[
+  for (final value in values) PickerOption<String>(value: value, title: value),
+];
+
+String quicOpenerTitle(L10n l10n, QuicOpener value) => switch (value) {
+  QuicOpener.auto => l10n.quicOpenerAuto,
+  QuicOpener.stun => l10n.quicOpenerStun,
+  QuicOpener.quicV2 => l10n.quicOpenerQuicV2,
+  QuicOpener.off => l10n.quicOpenerOff,
+};
+
+String quicOpenerDesc(L10n l10n, QuicOpener value) => switch (value) {
+  QuicOpener.auto => l10n.quicOpenerAutoDesc,
+  QuicOpener.stun => l10n.quicOpenerStunDesc,
+  QuicOpener.quicV2 => l10n.quicOpenerQuicV2Desc,
+  QuicOpener.off => l10n.quicOpenerOffDesc,
 };
 
 class AdvancedScreen extends ConsumerWidget {
@@ -154,6 +187,9 @@ class AdvancedScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 32),
               children: <Widget>[
                 ScreenHeader(title: l10n.sectionAdvanced),
+                const ReconnectBanner(
+                  margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                ),
 
                 SettingsGroup(
                   header: l10n.sectionRules,
@@ -201,7 +237,9 @@ class AdvancedScreen extends ConsumerWidget {
                   children: <Widget>[
                     SettingsRow(
                       title: l10n.socksPort,
-                      subtitle: l10n.socksPortDesc,
+                      subtitle: l10n.proxyPortsDesc(
+                        '${settings.httpProxyPort}',
+                      ),
                       value: '${settings.socksPort}',
                       onTap: () => showTextEditorSheet(
                         context: context,
@@ -263,63 +301,99 @@ class AdvancedScreen extends ConsumerWidget {
                       ),
                     ),
                     SettingsRow(
-                      title: l10n.wgEndpoint,
-                      value: settings.wgEndpoint.isEmpty
-                          ? l10n.endpointAuto
-                          : settings.wgEndpoint,
-                      enabled:
-                          settings.usesWireGuard && !settings.usesGoolClassic,
-                      onTap: () => showTextEditorSheet(
-                        context: context,
-                        title: l10n.wgEndpoint,
-                        description: l10n.wgEndpointDesc,
-                        initial: settings.wgEndpoint,
-                        placeholder: '162.159.192.1:2408',
-                        cancelLabel: l10n.cancel,
-                        saveLabel: l10n.save,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(wgEndpoint: v.trim()),
-                        ),
-                      ),
-                    ),
-                    SettingsRow(
-                      title: l10n.h2Endpoint,
-                      value: settings.h2Endpoint.isEmpty
-                          ? l10n.endpointAuto
-                          : settings.h2Endpoint,
-                      enabled: settings.usesHttp2,
-                      onTap: () => showTextEditorSheet(
-                        context: context,
-                        title: l10n.h2Endpoint,
-                        description: l10n.h2EndpointDesc,
-                        initial: settings.h2Endpoint,
-                        cancelLabel: l10n.cancel,
-                        saveLabel: l10n.save,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(h2Endpoint: v.trim()),
-                        ),
-                      ),
-                    ),
-                    SettingsRow(
                       title: l10n.apiAddress,
                       value: settings.apiAddress.trim().isEmpty
                           ? l10n.endpointAuto
                           : settings.apiAddress.trim(),
                       enabled: aether,
-                      onTap: () => showTextEditorSheet(
+                      onTap: () => showPresetPicker(
                         context: context,
                         title: l10n.apiAddress,
-                        description: l10n.apiAddressDesc,
-                        initial: settings.apiAddress,
-                        placeholder: '188.114.97.6',
+                        message: l10n.apiAddressDesc,
+                        current: settings.apiAddress,
+                        automaticTitle: l10n.endpointAuto,
+                        presets: _presets(TunnelSettings.apiNamePresets),
+                        ownTitle: l10n.ownValue,
+                        ownDescription: l10n.apiAddressDesc,
+                        placeholder: '188.114.97.6:443',
+                        cancelLabel: l10n.cancel,
+                        saveLabel: l10n.save,
+                        validator: (v) => TunnelSettings.isApiAddress(v)
+                            ? null
+                            : l10n.apiAddressRefusal,
+                        onSaved: (v) =>
+                            controller.update((s) => s.copyWith(apiAddress: v)),
+                      ),
+                    ),
+                    SettingsRow(
+                      title: l10n.apiSni,
+                      value: settings.apiSni.trim().isEmpty
+                          ? l10n.endpointAuto
+                          : settings.apiSni.trim(),
+                      enabled: aether,
+                      onTap: () => showPresetPicker(
+                        context: context,
+                        title: l10n.apiSni,
+                        message: l10n.apiSniDesc,
+                        current: settings.apiSni,
+                        automaticTitle: l10n.endpointAuto,
+                        presets: _presets(TunnelSettings.apiNamePresets),
+                        ownTitle: l10n.ownValue,
+                        ownDescription: l10n.apiSniDesc,
+                        placeholder: 'api.cloudflareclient.com',
+                        cancelLabel: l10n.cancel,
+                        saveLabel: l10n.save,
+                        validator: (v) => TunnelSettings.isServerName(v)
+                            ? null
+                            : l10n.serverNameRefusal,
+                        onSaved: (v) =>
+                            controller.update((s) => s.copyWith(apiSni: v)),
+                      ),
+                    ),
+                    SettingsRow(
+                      title: l10n.apiHost,
+                      value: settings.apiHost.trim().isEmpty
+                          ? l10n.endpointAuto
+                          : settings.apiHost.trim(),
+                      enabled: aether,
+                      onTap: () => showPresetPicker(
+                        context: context,
+                        title: l10n.apiHost,
+                        message: l10n.apiHostDesc,
+                        current: settings.apiHost,
+                        automaticTitle: l10n.endpointAuto,
+                        presets: _presets(TunnelSettings.apiNamePresets),
+                        ownTitle: l10n.ownValue,
+                        ownDescription: l10n.apiHostDesc,
+                        placeholder: 'api.devices.cloudflare.com',
+                        cancelLabel: l10n.cancel,
+                        saveLabel: l10n.save,
+                        validator: (v) => TunnelSettings.isServerName(v)
+                            ? null
+                            : l10n.serverNameRefusal,
+                        onSaved: (v) =>
+                            controller.update((s) => s.copyWith(apiHost: v)),
+                      ),
+                    ),
+                    SettingsRow(
+                      title: l10n.upstream,
+                      value: settings.upstreamValue.isEmpty
+                          ? l10n.valueOff
+                          : proxyLabel(settings.upstreamValue),
+                      onTap: () => showTextEditorSheet(
+                        context: context,
+                        title: l10n.upstream,
+                        description: l10n.upstreamDesc,
+                        initial: settings.upstream,
+                        placeholder: 'socks5://127.0.0.1:1080',
                         cancelLabel: l10n.cancel,
                         saveLabel: l10n.save,
                         validator: (v) =>
-                            v.trim().isEmpty || TunnelSettings.isApiAddress(v)
+                            v.trim().isEmpty || TunnelSettings.isProxyUrl(v)
                             ? null
-                            : l10n.apiAddressRefusal,
+                            : l10n.proxyUrlRefusal,
                         onSaved: (v) => controller.update(
-                          (s) => s.copyWith(apiAddress: v.trim()),
+                          (s) => s.copyWith(upstream: v.trim()),
                         ),
                       ),
                     ),
@@ -329,6 +403,32 @@ class AdvancedScreen extends ConsumerWidget {
                 SettingsGroup(
                   header: l10n.sectionTls,
                   children: <Widget>[
+                    SettingsRow(
+                      title: l10n.quicOpener,
+                      subtitle: quicOpenerDesc(l10n, settings.quicOpener),
+                      value: quicOpenerTitle(l10n, settings.quicOpener),
+                      enabled: aether && settings.usesHttp3,
+                      onTap: aether && settings.usesHttp3
+                          ? () => showChoiceSheet<QuicOpener>(
+                              context: context,
+                              title: l10n.quicOpener,
+                              message: l10n.quicOpenerDesc,
+                              selected: settings.quicOpener,
+                              options: QuicOpener.values
+                                  .map(
+                                    (v) => PickerOption<QuicOpener>(
+                                      value: v,
+                                      title: quicOpenerTitle(l10n, v),
+                                      subtitle: quicOpenerDesc(l10n, v),
+                                    ),
+                                  )
+                                  .toList(),
+                              onSelected: (v) => controller.update(
+                                (s) => s.copyWith(quicOpener: v),
+                              ),
+                            )
+                          : null,
+                    ),
                     SettingsRow(
                       title: l10n.ech,
                       subtitle: l10n.echDesc,
@@ -347,48 +447,57 @@ class AdvancedScreen extends ConsumerWidget {
                     SettingsRow(
                       title: l10n.echDns,
                       value: settings.echDns.trim().isEmpty
-                          ? l10n.endpointAuto
+                          ? TunnelSettings.defaultEchResolver
                           : settings.echDns.trim(),
                       enabled: aether && settings.usesEch,
-                      onTap: () => showTextEditorSheet(
+                      onTap: () => showPresetPicker(
                         context: context,
                         title: l10n.echDns,
-                        description: l10n.echDnsDesc,
-                        initial: settings.echDns,
-                        placeholder: 'udp://1.1.1.1',
+                        message: l10n.echDnsDesc,
+                        current: settings.echDns,
+                        automaticTitle: TunnelSettings.defaultEchResolver,
+                        automaticSubtitle: l10n.valueDefault,
+                        presets: _presets(
+                          TunnelSettings.echResolverPresets.skip(1),
+                        ),
+                        ownTitle: l10n.ownValue,
+                        ownDescription: l10n.echDnsDesc,
+                        placeholder: 'https://dns.example/dns-query',
                         cancelLabel: l10n.cancel,
                         saveLabel: l10n.save,
-                        validator: (v) =>
-                            v.trim().isEmpty || TunnelSettings.isEchResolver(v)
+                        validator: (v) => TunnelSettings.isEchResolver(v)
                             ? null
                             : l10n.echDnsRefusal,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(echDns: v.trim()),
-                        ),
+                        onSaved: (v) =>
+                            controller.update((s) => s.copyWith(echDns: v)),
                       ),
                     ),
                     SettingsRow(
                       title: l10n.echDomain,
                       value: settings.echDomain.trim().isEmpty
-                          ? l10n.endpointAuto
+                          ? TunnelSettings.defaultEchDomain
                           : settings.echDomain.trim(),
                       enabled: aether && settings.usesEch,
-                      onTap: () => showTextEditorSheet(
+                      onTap: () => showPresetPicker(
                         context: context,
                         title: l10n.echDomain,
-                        description: l10n.echDomainDesc,
-                        initial: settings.echDomain,
-                        placeholder: 'cloudflare-ech.com',
+                        message: l10n.echDomainDesc,
+                        current: settings.echDomain,
+                        automaticTitle: TunnelSettings.defaultEchDomain,
+                        automaticSubtitle: l10n.valueDefault,
+                        presets: _presets(
+                          TunnelSettings.echDomainPresets.skip(1),
+                        ),
+                        ownTitle: l10n.ownValue,
+                        ownDescription: l10n.echDomainDesc,
+                        placeholder: 'example.com',
                         cancelLabel: l10n.cancel,
                         saveLabel: l10n.save,
-                        validator: (v) =>
-                            v.trim().isEmpty ||
-                                TunnelSettings.isDomainName(v.trim())
+                        validator: (v) => TunnelSettings.isServerName(v)
                             ? null
                             : l10n.domainRefusal,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(echDomain: v.trim()),
-                        ),
+                        onSaved: (v) =>
+                            controller.update((s) => s.copyWith(echDomain: v)),
                       ),
                     ),
                     SettingsRow(
@@ -406,61 +515,63 @@ class AdvancedScreen extends ConsumerWidget {
                     ),
                     SettingsRow(
                       title: l10n.fragmentSize,
-                      subtitle: l10n.rangeHint,
-                      value: settings.fragmentSize,
+                      subtitle: l10n.fragmentSizeDesc,
+                      value: settings.fragmentSizeValue.isEmpty
+                          ? l10n.valueDefault
+                          : settings.fragmentSizeValue,
                       enabled: aether && settings.fragment,
                       onTap: () => showTextEditorSheet(
                         context: context,
                         title: l10n.fragmentSize,
-                        description: l10n.rangeHint,
-                        initial: settings.fragmentSize,
+                        description: l10n.fragmentSizeDesc,
+                        initial: settings.fragmentSizeValue,
+                        placeholder: '8-16',
                         cancelLabel: l10n.cancel,
                         saveLabel: l10n.save,
-                        validator: (v) => TunnelSettings.isValidRange(v)
+                        validator: (v) => TunnelSettings.isFragmentSize(v)
                             ? null
-                            : l10n.rangeHint,
+                            : l10n.fragmentSizeRefusal,
                         onSaved: (v) => controller.update(
-                          (s) => s.copyWith(fragmentSize: v.trim()),
+                          (s) => s.copyWith(
+                            fragmentSize:
+                                TunnelSettings.rangeWithin(
+                                  v,
+                                  TunnelSettings.fragmentSizeMin,
+                                  TunnelSettings.fragmentSizeMax,
+                                ) ??
+                                '',
+                          ),
                         ),
                       ),
                     ),
                     SettingsRow(
                       title: l10n.fragmentDelay,
-                      subtitle: l10n.rangeHint,
-                      value: settings.fragmentDelay,
+                      subtitle: l10n.fragmentDelayDesc,
+                      value: settings.fragmentDelayValue.isEmpty
+                          ? l10n.valueDefault
+                          : settings.fragmentDelayValue,
                       enabled: aether && settings.fragment,
                       onTap: () => showTextEditorSheet(
                         context: context,
                         title: l10n.fragmentDelay,
-                        description: l10n.rangeHint,
-                        initial: settings.fragmentDelay,
+                        description: l10n.fragmentDelayDesc,
+                        initial: settings.fragmentDelayValue,
+                        placeholder: '2-10',
                         cancelLabel: l10n.cancel,
                         saveLabel: l10n.save,
-                        validator: (v) => TunnelSettings.isValidRange(v)
+                        validator: (v) => TunnelSettings.isFragmentDelay(v)
                             ? null
-                            : l10n.rangeHint,
+                            : l10n.fragmentDelayRefusal,
                         onSaved: (v) => controller.update(
-                          (s) => s.copyWith(fragmentDelay: v.trim()),
-                        ),
-                      ),
-                    ),
-                    SettingsRow(
-                      title: l10n.tlsGroups,
-                      subtitle: l10n.tlsGroupsDesc,
-                      value: settings.tlsGroups.isEmpty
-                          ? l10n.endpointAuto
-                          : settings.tlsGroups,
-                      enabled: aether,
-                      onTap: () => showTextEditorSheet(
-                        context: context,
-                        title: l10n.tlsGroups,
-                        description: l10n.tlsGroupsDesc,
-                        initial: settings.tlsGroups,
-                        placeholder: 'P-256:X25519:P-384',
-                        cancelLabel: l10n.cancel,
-                        saveLabel: l10n.save,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(tlsGroups: v.trim()),
+                          (s) => s.copyWith(
+                            fragmentDelay:
+                                TunnelSettings.rangeWithin(
+                                  v,
+                                  TunnelSettings.fragmentDelayMin,
+                                  TunnelSettings.fragmentDelayMax,
+                                ) ??
+                                '',
+                          ),
                         ),
                       ),
                     ),
@@ -472,64 +583,64 @@ class AdvancedScreen extends ConsumerWidget {
                       onTap: () => showChoiceSheet<TlsFingerprint>(
                         context: context,
                         title: l10n.tlsFingerprint,
+                        message: l10n.tlsFingerprintDesc,
                         selected: settings.tlsFingerprint,
                         options: TlsFingerprint.values
                             .map(
                               (v) => PickerOption<TlsFingerprint>(
                                 value: v,
                                 title: fingerprintTitle(l10n, v),
-                                subtitle: v == TlsFingerprint.custom
-                                    ? l10n.fingerprintCustomDesc
-                                    : null,
+                                subtitle: fingerprintDesc(l10n, v),
                               ),
                             )
                             .toList(),
                         onSelected: (v) => controller.update(
-                          (s) => s.copyWith(tlsFingerprint: v),
+                          (s) => v == TlsFingerprint.custom
+                              ? s.withCustomTls()
+                              : s.copyWith(tlsFingerprint: v),
                         ),
                       ),
                     ),
                     SettingsRow(
-                      title: l10n.tlsCiphers,
-                      value: settings.tlsCiphers.trim().isEmpty
-                          ? l10n.endpointAuto
-                          : settings.tlsCiphers.trim(),
-                      enabled:
-                          aether &&
-                          settings.tlsFingerprint == TlsFingerprint.custom,
-                      onTap: () => showTextEditorSheet(
-                        context: context,
-                        title: l10n.tlsCiphers,
-                        description: l10n.tlsCiphersDesc,
-                        initial: settings.tlsCiphers,
-                        placeholder:
-                            'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256',
-                        cancelLabel: l10n.cancel,
-                        saveLabel: l10n.save,
-                        validator: (v) =>
-                            v.trim().isEmpty || TunnelSettings.isCipherList(v)
-                            ? null
-                            : l10n.tlsCiphersRefusal,
-                        onSaved: (v) => controller.update(
-                          (s) => s.copyWith(tlsCiphers: v.trim()),
-                        ),
-                      ),
+                      title: l10n.tlsDetails,
+                      subtitle: l10n.tlsDetailsDesc,
+                      enabled: aether,
+                      onTap: aether
+                          ? () => Navigator.of(context).push(
+                              CupertinoPageRoute<void>(
+                                builder: (_) => const TlsDetailsScreen(),
+                              ),
+                            )
+                          : null,
                     ),
                     SettingsRow(
-                      title: l10n.grease,
-                      subtitle: l10n.greaseDesc,
-                      enabled:
-                          aether &&
-                          settings.tlsFingerprint == TlsFingerprint.custom,
+                      title: l10n.tlsVerify,
+                      subtitle: l10n.tlsVerifyDesc,
+                      enabled: aether && !settings.usesZeroTrust,
                       trailing: AppSwitch(
-                        value: settings.effectiveGrease,
-                        onChanged:
-                            aether &&
-                                settings.tlsFingerprint == TlsFingerprint.custom
+                        value: settings.tlsVerify || settings.usesZeroTrust,
+                        onChanged: aether && !settings.usesZeroTrust
                             ? (v) => controller.update(
-                                (s) => s.copyWith(grease: v),
+                                (s) => s.copyWith(
+                                  tlsVerify: v,
+                                  tlsInsecure: v ? false : s.tlsInsecure,
+                                ),
                               )
                             : null,
+                      ),
+                    ),
+                    SettingsRow(
+                      title: l10n.tlsInsecure,
+                      subtitle: l10n.tlsInsecureDesc,
+                      destructive: settings.tlsInsecure,
+                      trailing: AppSwitch(
+                        value: settings.tlsInsecure,
+                        onChanged: (v) => controller.update(
+                          (s) => s.copyWith(
+                            tlsInsecure: v,
+                            tlsVerify: v ? false : s.tlsVerify,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -570,7 +681,7 @@ class AdvancedScreen extends ConsumerWidget {
                     ),
                     SettingsRow(
                       title: l10n.validateSeconds,
-                      value: '${settings.validateSeconds}s',
+                      value: l10n.secondsValue(settings.validateSeconds),
                       onTap: () => showTextEditorSheet(
                         context: context,
                         title: l10n.validateSeconds,
@@ -588,7 +699,7 @@ class AdvancedScreen extends ConsumerWidget {
                     ),
                     SettingsRow(
                       title: l10n.reconnectSeconds,
-                      value: '${settings.reconnectSeconds}s',
+                      value: l10n.secondsValue(settings.reconnectSeconds),
                       onTap: () => showTextEditorSheet(
                         context: context,
                         title: l10n.reconnectSeconds,
@@ -606,7 +717,7 @@ class AdvancedScreen extends ConsumerWidget {
                     ),
                     SettingsRow(
                       title: l10n.wgKeepalive,
-                      value: '${settings.wgKeepalive}s',
+                      value: l10n.secondsValue(settings.wgKeepalive),
                       enabled: settings.usesWireGuard,
                       onTap: () => showTextEditorSheet(
                         context: context,
@@ -721,6 +832,25 @@ class AdvancedScreen extends ConsumerWidget {
                             .toList(),
                         onSelected: (v) => controller.update(
                           (s) => s.copyWith(perfProfile: v),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SettingsGroup(
+                  header: l10n.sectionCore,
+                  children: <Widget>[
+                    SettingsRow(
+                      title: l10n.coreCommand,
+                      subtitle: settings.usesCoreCommand
+                          ? l10n.coreCommandEdited
+                          : (settings.coreCommand.trim().isNotEmpty
+                                ? l10n.coreCommandStale
+                                : l10n.coreCommandRowDesc),
+                      destructive: settings.coreCommand.trim().isNotEmpty,
+                      onTap: () => Navigator.of(context).push(
+                        CupertinoPageRoute<void>(
+                          builder: (_) => const CoreCommandScreen(),
                         ),
                       ),
                     ),

@@ -1,6 +1,7 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/text/latin_digits.dart';
 import '../../core/theme/app_theme.dart';
 import 'flag_icon.dart';
 
@@ -26,7 +27,11 @@ Future<void> showChoiceSheet<T>({
   final chosen = await showCupertinoModalPopup<T>(
     context: context,
     builder: (sheetContext) => CupertinoActionSheet(
-      title: Text(title, style: AppText.rowTitle(palette.label)),
+      title: Text(
+        title,
+        style: AppText.caption(palette.labelSecondary)
+            .copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+      ),
       message: message == null
           ? null
           : Text(message, style: AppText.caption(palette.labelSecondary)),
@@ -250,13 +255,15 @@ Future<void> showTextEditorSheet({
 }) async {
   final palette = context.palette;
   final controller = TextEditingController(text: initial);
+  final screen = MediaQuery.sizeOf(context);
+  final pinTop = screen.width > screen.height && screen.shortestSide >= 500;
 
   final saved = await showCupertinoModalPopup<bool>(
     context: context,
     builder: (sheetContext) {
       String? refusal;
 
-      return StatefulBuilder(
+      final sheet = StatefulBuilder(
         builder: (_, setSheetState) {
           void attemptSave() {
             final complaint = validator?.call(controller.text);
@@ -270,9 +277,9 @@ Future<void> showTextEditorSheet({
           return Container(
             decoration: BoxDecoration(
               color: palette.canvas,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
+              borderRadius: pinTop
+                  ? BorderRadius.circular(16)
+                  : const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: SafeArea(
               top: false,
@@ -281,7 +288,9 @@ Future<void> showTextEditorSheet({
                   left: 18,
                   right: 18,
                   top: 18,
-                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 18,
+                  bottom: pinTop
+                      ? 18
+                      : MediaQuery.of(sheetContext).viewInsets.bottom + 18,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -309,9 +318,7 @@ Future<void> showTextEditorSheet({
                                 ? TextInputType.multiline
                                 : TextInputType.text),
                       inputFormatters: digitsOnly
-                          ? <TextInputFormatter>[
-                              FilteringTextInputFormatter.digitsOnly,
-                            ]
+                          ? const <TextInputFormatter>[LatinDigitsFormatter()]
                           : null,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -378,6 +385,20 @@ Future<void> showTextEditorSheet({
             ),
           );
         },
+      );
+
+      if (!pinTop) return sheet;
+      return SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: sheet,
+            ),
+          ),
+        ),
       );
     },
   );
@@ -533,4 +554,68 @@ Future<void> showCountrySheet({
   );
 
   if (chosen != null) onSelected(chosen);
+}
+
+const String _automaticChoice = '\u0000automatic';
+const String _ownChoice = '\u0000own';
+
+Future<void> showPresetPicker({
+  required BuildContext context,
+  required String title,
+  String? message,
+  required String current,
+  required String automaticTitle,
+  String? automaticSubtitle,
+  required List<PickerOption<String>> presets,
+  required String ownTitle,
+  required String ownDescription,
+  String? placeholder,
+  required String cancelLabel,
+  required String saveLabel,
+  required String? Function(String value) validator,
+  required ValueChanged<String> onSaved,
+}) {
+  final value = current.trim();
+  final own = value.isNotEmpty && !presets.any((p) => p.value == value);
+  return showChoiceSheet<String>(
+    context: context,
+    title: title,
+    message: message,
+    selected: value.isEmpty ? _automaticChoice : (own ? _ownChoice : value),
+    reportReselect: true,
+    options: <PickerOption<String>>[
+      PickerOption(
+        value: _automaticChoice,
+        title: automaticTitle,
+        subtitle: automaticSubtitle,
+      ),
+      ...presets,
+      PickerOption(
+        value: _ownChoice,
+        title: ownTitle,
+        subtitle: own ? value : ownDescription,
+      ),
+    ],
+    onSelected: (choice) {
+      if (choice == _automaticChoice) {
+        onSaved('');
+        return;
+      }
+      if (choice != _ownChoice) {
+        onSaved(choice);
+        return;
+      }
+      showTextEditorSheet(
+        context: context,
+        title: ownTitle,
+        description: ownDescription,
+        initial: own ? value : '',
+        placeholder: placeholder,
+        cancelLabel: cancelLabel,
+        saveLabel: saveLabel,
+        validator: validator,
+        onSaved: (text) => onSaved(text.trim()),
+      );
+    },
+  );
 }

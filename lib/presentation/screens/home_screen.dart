@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/desktop_shell.dart';
@@ -10,6 +10,7 @@ import '../providers/tunnel_providers.dart';
 import '../widgets/connect_switch.dart';
 import '../widgets/flag_icon.dart';
 import '../widgets/login_code_dialog.dart';
+import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import 'about_screen.dart';
 import 'logs_screen.dart';
@@ -33,6 +34,7 @@ class HomeScreen extends ConsumerWidget {
     TunnelStage.disconnected => l10n.stateDisconnected,
     TunnelStage.connecting => l10n.stateConnecting,
     TunnelStage.validating => l10n.stateValidating,
+    TunnelStage.reconnecting => l10n.stateReconnecting,
     TunnelStage.connected => l10n.stateConnected,
     TunnelStage.disconnecting => l10n.stateDisconnecting,
     TunnelStage.failed => l10n.stateFailed,
@@ -80,7 +82,8 @@ class HomeScreen extends ConsumerWidget {
     final showMode =
         status.stage.isActive ||
         status.stage == TunnelStage.connecting ||
-        status.stage == TunnelStage.validating;
+        status.stage == TunnelStage.validating ||
+        status.stage == TunnelStage.reconnecting;
 
     ref.listen<LoginCodeRequest?>(loginCodeProvider, (previous, next) {
       if (next != null) showLoginCodeDialog(context);
@@ -109,16 +112,19 @@ class HomeScreen extends ConsumerWidget {
                 children: <Widget>[
                   IconButtonPlain(
                     icon: CupertinoIcons.info_circle,
+                    label: l10n.about,
                     onTap: () =>
                         _open(context, const AboutScreen(), asSheet: true),
                   ),
                   const Spacer(),
                   IconButtonPlain(
                     icon: CupertinoIcons.doc_text,
+                    label: l10n.logs,
                     onTap: () => _open(context, const LogsScreen()),
                   ),
                   IconButtonPlain(
                     icon: CupertinoIcons.settings,
+                    label: l10n.settings,
                     onTap: () => _open(context, const SettingsScreen()),
                   ),
                 ],
@@ -145,6 +151,10 @@ class HomeScreen extends ConsumerWidget {
                       const SizedBox(height: 44),
                       ConnectSwitch(
                         stage: status.stage,
+                        label: _stateLabel(l10n, status.stage),
+                        hint: status.stage.isIdle
+                            ? l10n.tapToConnect
+                            : l10n.tapToDisconnect,
                         onConnect: () => _connect(context, ref),
                         onDisconnect: () =>
                             ref.read(tunnelProvider.notifier).disconnect(),
@@ -175,6 +185,9 @@ class HomeScreen extends ConsumerWidget {
                             style: AppText.caption(palette.danger),
                           ),
                         ),
+                      const ReconnectBanner(
+                        margin: EdgeInsets.fromLTRB(24, 12, 24, 0),
+                      ),
                       const SizedBox(height: 10),
                       SizedBox(
                         height: 44,
@@ -293,6 +306,7 @@ class ConnectionDetail extends StatelessWidget {
             details,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textDirection: TextDirection.ltr,
             style: AppText.caption(palette.labelSecondary),
           ),
         ],
@@ -362,9 +376,8 @@ class _WarpBadge extends StatelessWidget {
       child: Text(
         label,
         textDirection: TextDirection.ltr,
-        style: AppText.caption(
-          tone,
-        ).copyWith(fontSize: 10, fontWeight: FontWeight.w700),
+        style: AppText.caption(tone)
+            .copyWith(fontSize: 10, fontWeight: FontWeight.w700),
       ),
     );
   }
