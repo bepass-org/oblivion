@@ -1,0 +1,44 @@
+name: Bug report / گزارش مشکل
+description: Something does not work as it should / چیزی درست کار نمی‌کند
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / چه اتفاقی افتاد
+      description: What you did, what you expected and what you got instead. / چه کردید، انتظار چه داشتید و به‌جایش چه دیدید.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / نسخهٔ برنامه
+      description: Shown under About. / در صفحهٔ «درباره» آمده است.
+      placeholder: 8.1.0, Aether 2.5.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system / دستگاه و سیستم‌عامل
+      placeholder: Pixel 8, Android 16 / Windows 11
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Network / شبکه
+      description: Your ISP and whether it is mobile data or Wi-Fi. / اپراتور یا اینترنت‌دهنده و اینکه دیتای همراه است یا وای‌فای.
+      placeholder: Irancell, mobile data
+  - type: textarea
+    id: settings
+    attributes:
+      label: Mode and settings / حالت و تنظیمات
+      description: The mode shown under the switch, and anything you changed in the settings. / حالتی که زیر کلید نوشته شده و هر تنظیمی که عوض کرده‌اید.
+      placeholder: MASQUE H2 + PSIPHON, scan Balanced, split tunnel off
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / لاگ‌ها
+      description: Copy them from the Logs screen right after the problem. Remove anything you do not want to share. / بلافاصله بعد از مشکل از صفحهٔ لاگ‌ها کپی کنید و هر چیزی را که نمی‌خواهید منتشر شود پاک کنید.
+      render: text

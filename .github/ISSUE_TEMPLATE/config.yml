@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Aether core / هستهٔ Aether
+    url: https://github.com/CluvexStudio/aether/issues
+    about: Problems and requests about the tunnel core itself / مشکل‌ها و درخواست‌های مربوط به خود هستهٔ تونل

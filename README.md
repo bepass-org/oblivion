@@ -14,26 +14,36 @@ Windows and Linux from one codebase.
 ## Features
 
 - **Two transports**: MASQUE over QUIC/HTTP-3 or HTTP/2, and classic WireGuard.
-- **Gool**: WireGuard carried inside MASQUE and dialled from inside WARP, so the
-  tunnel comes out in another country. The older WARP-in-WARP stays as Classic Gool.
-- **TLS camouflage**: pick the server name the MASQUE handshake shows, hide it with
-  ECH, send the ClientHello in pieces, and make the TLS fingerprint look like
-  Chrome, Firefox, Python or Go.
-- **Psiphon and Tor**: each has a setting of its own: off, after WARP, before
-  WARP or alone, and the two can run together with one inside WARP and the other
-  around it. Psiphon starts from the server list shipped with the app and offers
-  every country it can leave from; Tor reaches its network through obfs4,
-  snowflake and other bridges when it is blocked.
+- **Gool**: WireGuard carried inside MASQUE and dialled from inside WARP through
+  a public NAT64, so the tunnel comes out in the NAT64's country. You can pick the
+  country or turn it off. The older WARP-in-WARP stays as Classic Gool.
+- **Handshake abroad**: the HTTP/3 handshake can go through Psiphon in another
+  country, or a proxy of your own, and the connection then moves to your own line.
+  The exit stays abroad and the traffic goes direct.
+- **TLS camouflage**: let the core rotate through Cloudflare's own server names,
+  pin one or give a list, hide it with ECH, and send the ClientHello in pieces.
+  The ClientHello copies Chrome (with post-quantum keys), Chrome 120, Firefox,
+  Python or Go down to its groups, signatures and extensions, or takes values of
+  your own. HTTP/3 can open with a STUN request or a QUIC v2 packet for networks
+  that cut unknown UDP flows.
+- **Psiphon and Tor**: each can run alone, inside the WARP tunnel (WARP, then
+  Psiphon or Tor) or around it (Psiphon or Tor, then WARP). Psiphon starts from the
+  server list shipped with the app; Tor can reach its network through bridges.
 - **Gateway finder and new keys**: scan once for a gateway that works on your
-  network and keep it, or register fresh WARP keys, straight from the settings.
+  network and keep it, even through Psiphon or Tor in front of WARP, or register
+  fresh WARP keys and see each key's device and addresses.
+- **The command itself**: see the exact command the app runs, copy it, or run one
+  you wrote by hand.
 - **Zero Trust**: connect as a managed device on your organization's Cloudflare
-  account, signing in with an emailed code, a service token, or a token you hold.
-- **Traffic rules**: block a destination outright, or send it straight out and
-  bypass the tunnel, which is what banking apps and domestic sites need.
-- **Split tunnelling**: choose which Android apps stay off the tunnel.
-- **Obfuscation**: profiles that reshape the handshake for networks that
-  fingerprint it.
-- **User-Friendly**: simple, intuitive interface in Persian and English.
+  account, with an emailed code, a service token or a token you hold.
+- **Traffic rules**: block a destination, or send it straight out around the
+  tunnel.
+- **Logs**: the app, the core and the tunnel each have their own channel, with
+  search, level filters, a choice of timestamps, addresses hidden before you copy
+  or share, and a history of errors that survives a restart.
+- **Android**: split tunnelling by app, a Quick Settings tile, always-on VPN, and
+  remote control navigation on Android TV.
+- **Persian and English**.
 
 ## Quick Start
 
@@ -46,16 +56,26 @@ On Android the app runs as a VPN service and needs no root. On Windows and Linux
 it exposes a local SOCKS5 proxy, and full device routing needs administrator
 rights.
 
+### Sharing the proxy on your network
+
+Turn on **Allow LAN access** under Settings → Advanced and connect. Other devices
+on the same network can then use the phone or computer as a proxy: SOCKS5 on its
+local IP address and the SOCKS5 port (1819 by default), or HTTP on the next port
+(1820).
+
 ## Building the Project
 
 ### Prerequisites
 
-- Flutter 3.44 or newer
+- Flutter 3.50 or newer
 - Rust (stable) for the Aether core and the FFI bridge
 - Go for the Psiphon engine and lyrebird, the bridge transport Tor uses
 - Python 3 and OpenSSL to fetch and check the Psiphon server list
-- Android NDK r27 or newer, and JDK 17, for Android builds
-- CMake, Ninja, Clang and `libgtk-3-dev` for Linux builds
+- Android NDK r28 (28.2.13676358), and JDK 17 to 25, for Android builds
+- CMake, Ninja, Clang, `libgtk-3-dev`, `libx11-dev` and `libxi-dev` for Linux
+  builds; the tests need the last three as well
+- Visual Studio with its Clang tools, GNU make and Git for Windows for Windows
+  builds
 
 ### Clone with the submodules
 
@@ -116,27 +136,6 @@ This project makes use of several open-source tools and libraries, and we are gr
 - **GitHub Repository**: [Aether on GitHub](https://github.com/CluvexStudio/Aether)
 - **License**: [GNU Affero General Public License v3.0](https://github.com/CluvexStudio/Aether/blob/main/LICENSE)
 - **Description**: Aether is the Warp core this app is built on. It implements MASQUE over QUIC and HTTP/2, WireGuard, endpoint discovery, obfuscation and Cloudflare Zero Trust enrolment, and exposes the tunnel as a local proxy.
-
-### quiche
-
-- **Project**: quiche
-- **GitHub Repository**: [quiche on GitHub](https://github.com/cloudflare/quiche)
-- **License**: [BSD 2-Clause](https://github.com/cloudflare/quiche/blob/master/COPYING)
-- **Description**: Cloudflare's QUIC and HTTP/3 implementation. Aether uses it to carry the MASQUE tunnel.
-
-### hev-socks5-tunnel
-
-- **Project**: hev-socks5-tunnel
-- **GitHub Repository**: [hev-socks5-tunnel on GitHub](https://github.com/heiher/hev-socks5-tunnel)
-- **License**: [MIT](https://github.com/heiher/hev-socks5-tunnel/blob/master/LICENSE)
-- **Description**: A tun to socks5 forwarder. On Android it turns the packets from the VPN interface into proxy connections that the core carries.
-
-### BoringTun
-
-- **Project**: BoringTun
-- **GitHub Repository**: [BoringTun on GitHub](https://github.com/cloudflare/boringtun)
-- **License**: [BSD 3-Clause](https://github.com/cloudflare/boringtun/blob/master/LICENSE)
-- **Description**: A user-space WireGuard implementation in Rust, used for the WireGuard transport.
 
 Please note that the use of these tools is governed by their respective licenses, and you should consult those licenses for terms and conditions of use.
 

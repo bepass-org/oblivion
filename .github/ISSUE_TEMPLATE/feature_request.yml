@@ -1,0 +1,27 @@
+name: Feature request / درخواست قابلیت
+description: Something the app should do / چیزی که برنامه باید انجام بدهد
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need / چه چیزی لازم دارید
+      description: The problem it solves for you, not only the button you have in mind. / مشکلی که حل می‌کند، نه فقط دکمه‌ای که در ذهن دارید.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work / چطور می‌تواند کار کند
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / پلتفرم
+      multiple: true
+      options:
+        - Android
+        - Android TV
+        - Windows
+        - Linux
+        - macOS
+        - iOS
