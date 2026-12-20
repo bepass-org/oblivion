@@ -2,12 +2,16 @@ enum TunnelStage {
   disconnected,
   connecting,
   validating,
+  reconnecting,
   connected,
   disconnecting,
   failed;
 
   bool get isBusy =>
-      this == connecting || this == validating || this == disconnecting;
+      this == connecting ||
+      this == validating ||
+      this == reconnecting ||
+      this == disconnecting;
 
   bool get isActive => this == connected;
 
@@ -112,15 +116,10 @@ class TunnelStatus {
 }
 
 class TunnelCapability {
-  const TunnelCapability({
-    required this.embedded,
-    required this.privileged,
-    this.conduit = false,
-  });
+  const TunnelCapability({required this.embedded, required this.privileged});
 
   final bool embedded;
   final bool privileged;
-  final bool conduit;
 
   bool get ready => embedded && privileged;
 
@@ -133,6 +132,5 @@ class TunnelCapability {
       TunnelCapability(
         embedded: map['embedded'] as bool? ?? true,
         privileged: map['privileged'] as bool? ?? true,
-        conduit: map['conduit'] as bool? ?? false,
       );
 }

@@ -78,6 +78,47 @@ class IdentityLayout {
   }
 }
 
+class KeyIdentity {
+  const KeyIdentity(
+    this.file, {
+    this.deviceId = '',
+    this.ipv4 = '',
+    this.ipv6 = '',
+  });
+
+  factory KeyIdentity.read(String name, File file) {
+    try {
+      if (!file.existsSync()) return KeyIdentity(name);
+      return KeyIdentity.parse(name, file.readAsStringSync());
+    } on FileSystemException {
+      return KeyIdentity(name);
+    }
+  }
+
+  factory KeyIdentity.parse(String name, String text) {
+    final fields = <String, String>{
+      for (final match in CoreJobs._identityField.allMatches(text))
+        match.group(1)!: match.group(2)!,
+    };
+    return KeyIdentity(
+      name,
+      deviceId: fields['device_id'] ?? '',
+      ipv4: fields['ipv4'] ?? '',
+      ipv6: fields['ipv6'] ?? '',
+    );
+  }
+
+  final String file;
+  final String deviceId;
+  final String ipv4;
+  final String ipv6;
+
+  bool get exists => deviceId.isNotEmpty;
+
+  String get shortDevice =>
+      deviceId.length > 8 ? '${deviceId.substring(0, 8)}…' : deviceId;
+}
+
 class CoreJobs {
   CoreJobs(
     this._channel, {
@@ -97,7 +138,7 @@ class CoreJobs {
   final IdentityLayout layout;
 
   static const Duration registrationTimeout = Duration(minutes: 4);
-  static const Duration scanTimeout = Duration(minutes: 6);
+  static const Duration scanTimeout = Duration(minutes: 8);
 
   static const String _caDirectories =
       '/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts';
@@ -118,6 +159,13 @@ class CoreJobs {
   );
   static final RegExp _goolReady = RegExp(
     r'gool ready: masque (\S+) carries wireguard (\S+)',
+  );
+  static final RegExp _serverNameSwitch = RegExp(
+    r'the scan reached gateways only with the server name ([^\s;]+); switching to it',
+  );
+  static final RegExp _identityField = RegExp(
+    r'^\s*(device_id|ipv4|ipv6)\s*=\s*"([^"]*)"',
+    multiLine: true,
   );
   static final RegExp _exitAccepted = RegExp(r'exit location \S+ accepted');
   static final RegExp _exitRejected = RegExp(r'exit location \S+ rejected');
@@ -141,6 +189,7 @@ class CoreJobs {
   Future<Map<String, String>> _environment(
     Directory identities,
     Map<String, String> extra,
+    String binary,
   ) async {
     final environment = <String, String>{
       'AETHER_CONFIG': _join(identities, IdentityLayout.base),
@@ -150,6 +199,7 @@ class CoreJobs {
       'OBLIVION_CORE_OWNER': '$pid',
     };
     if (!kIsWeb && Platform.isAndroid) {
+      environment['AETHER_NATIVE_LIB_DIR'] = File(binary).parent.path;
       environment['HOME'] = identities.path;
       environment['SSL_CERT_DIR'] = _caDirectories;
       try {
@@ -186,7 +236,7 @@ class CoreJobs {
       process = await Process.start(
         binary,
         arguments,
-        environment: await _environment(identities, environment),
+        environment: await _environment(identities, environment, binary),
         workingDirectory: identities.path,
       );
     } on ProcessException catch (error) {
@@ -327,24 +377,32 @@ class CoreJobs {
 
   Future<CoreJobResult<GatewayScan>> findGateway(
     TunnelSettings settings, {
+    String? psiphonServerEntries,
     ValueChanged<String>? onLine,
     CoreJobCancel? cancel,
   }) async {
     final socks = await _freePort();
     final http = await _freePort();
+    final carrier = await _freePort();
     final exitRule = settings.exitLoc.trim();
     return run<GatewayScan>(
       arguments: settings.toScanArguments(
         bindAddress: '127.0.0.1:$socks',
         httpProxyAddress: '127.0.0.1:$http',
+        carrierBindAddress: '127.0.0.1:$carrier',
       ),
       identities: await identityDirectory(),
-      until: gatewayMatcher(
+      until: scanMatcher(
         settings.effectiveProtocol,
-        exitRuled: exitRule.isNotEmpty,
+        exitRuled: exitRuledScan(settings),
       ),
       timeout: scanTimeout,
-      environment: <String, String>{'AETHER_EXIT_LOC': ?exitRule.nullIfEmpty},
+      environment: <String, String>{
+        'AETHER_EXIT_LOC': ?exitRule.nullIfEmpty,
+        if (psiphonServerEntries != null &&
+            File(psiphonServerEntries).existsSync())
+          'AETHER_PSIPHON_SERVER_ENTRIES': psiphonServerEntries,
+      },
       onLine: onLine,
       cancel: cancel,
     );
@@ -355,6 +413,34 @@ class CoreJobs {
     final port = socket.port;
     await socket.close();
     return port;
+  }
+
+  static bool exitRuledScan(TunnelSettings settings) =>
+      settings.exitLoc.trim().isNotEmpty ||
+      (settings.usesHandshakeVia && settings.handshakeViaRegion);
+
+  static GatewayScan? Function(String line) scanMatcher(
+    CoreProtocol protocol, {
+    required bool exitRuled,
+  }) {
+    final gateway = gatewayMatcher(protocol, exitRuled: exitRuled);
+    String? switched;
+    return (line) {
+      final name = _serverNameSwitch.firstMatch(line)?.group(1);
+      if (name != null) switched = name;
+      final found = gateway(line);
+      final serverName = switched;
+      if (found == null || serverName == null) return found;
+      return found.named(serverName);
+    };
+  }
+
+  Future<List<KeyIdentity>> keyIdentities(WarpKeyKind kind) async {
+    final identities = await identityDirectory();
+    return <KeyIdentity>[
+      for (final name in layout.filesOf(kind))
+        KeyIdentity.read(name, File(_join(identities, name))),
+    ];
   }
 
   static GatewayScan? Function(String line) gatewayMatcher(

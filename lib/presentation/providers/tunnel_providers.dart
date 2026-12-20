@@ -4,18 +4,23 @@ import 'dart:collection';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/geo_endpoint.dart';
+import '../../data/models/log_entry.dart';
 import '../../data/models/tunnel_settings.dart';
 import '../../data/models/tunnel_status.dart';
+import '../../data/services/crash_book.dart';
 import '../../data/services/geo_service.dart';
 import '../../data/services/psiphon_data.dart';
 import '../../data/services/settings_store.dart';
 import '../../data/services/tunnel_channel.dart';
 import 'app_providers.dart';
+import 'log_providers.dart';
 
-class TunnelSettingsController extends StateNotifier<TunnelSettings> {
-  TunnelSettingsController(this._store) : super(_store.readTunnelSettings());
+class TunnelSettingsController extends Notifier<TunnelSettings> {
+  SettingsStore get _store => ref.read(settingsStoreProvider);
 
-  final SettingsStore _store;
+  @override
+  TunnelSettings build() =>
+      ref.watch(settingsStoreProvider).readTunnelSettings();
 
   Future<void> update(TunnelSettings Function(TunnelSettings) transform) async {
     state = transform(state);
@@ -35,11 +40,19 @@ class TunnelSettingsController extends StateNotifier<TunnelSettings> {
 }
 
 final tunnelSettingsProvider =
-    StateNotifierProvider<TunnelSettingsController, TunnelSettings>((ref) {
-      return TunnelSettingsController(ref.watch(settingsStoreProvider));
-    });
+    NotifierProvider<TunnelSettingsController, TunnelSettings>(
+      TunnelSettingsController.new,
+    );
 
-final sessionSettingsProvider = StateProvider<TunnelSettings?>((ref) => null);
+class SessionSettings extends Notifier<TunnelSettings?> {
+  @override
+  TunnelSettings? build() => null;
+
+  void set(TunnelSettings? settings) => state = settings;
+}
+
+final sessionSettingsProvider =
+    NotifierProvider<SessionSettings, TunnelSettings?>(SessionSettings.new);
 
 class GeoSnapshot {
   const GeoSnapshot({
@@ -72,20 +85,24 @@ class GeoSnapshot {
   }
 }
 
-class GeoController extends StateNotifier<GeoSnapshot> {
-  GeoController(this._geo) : super(const GeoSnapshot()) {
-    refreshOrigin();
-  }
-
-  final GeoService _geo;
+class GeoController extends Notifier<GeoSnapshot> {
   int _generation = 0;
 
   static const int _exitAttempts = 3;
   static const Duration _exitRetryDelay = Duration(seconds: 5);
 
+  late GeoService _geo;
+
+  @override
+  GeoSnapshot build() {
+    _geo = ref.watch(geoServiceProvider);
+    unawaited(Future<void>.microtask(refreshOrigin));
+    return const GeoSnapshot();
+  }
+
   Future<void> refreshOrigin() async {
     final endpoint = await _geo.lookupDirect();
-    if (!mounted || endpoint == null) return;
+    if (!ref.mounted || endpoint == null) return;
     state = state.copyWith(origin: endpoint);
   }
 
@@ -95,7 +112,7 @@ class GeoController extends StateNotifier<GeoSnapshot> {
 
     for (var attempt = 0; attempt < _exitAttempts; attempt++) {
       final endpoint = await _geo.lookupThroughProxy(httpProxyPort);
-      if (!mounted || generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
 
       if (endpoint != null) {
         state = GeoSnapshot(
@@ -108,7 +125,7 @@ class GeoController extends StateNotifier<GeoSnapshot> {
 
       if (attempt == _exitAttempts - 1) break;
       await Future<void>.delayed(_exitRetryDelay);
-      if (!mounted || generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
     }
 
     state = GeoSnapshot(origin: state.origin, loadingExit: false);
@@ -126,7 +143,7 @@ class GeoController extends StateNotifier<GeoSnapshot> {
       await resolveExit(httpProxyPort);
     }
 
-    if (!mounted) return;
+    if (!ref.mounted) return;
     state = state.copyWith(refreshing: false);
   }
 
@@ -136,74 +153,118 @@ class GeoController extends StateNotifier<GeoSnapshot> {
   }
 }
 
-final geoProvider = StateNotifierProvider<GeoController, GeoSnapshot>((ref) {
-  return GeoController(ref.watch(geoServiceProvider));
-});
+final geoProvider = NotifierProvider<GeoController, GeoSnapshot>(
+  GeoController.new,
+);
 
-class TunnelController extends StateNotifier<TunnelStatus> {
-  TunnelController(this._ref, this._channel) : super(TunnelStatus.initial) {
-    _subscription = _channel.statusStream.listen(_onStatus);
-    _logSubscription = _channel.logStream.listen(_onLog);
-    _syncInitialStatus();
-  }
-
+class TunnelController extends Notifier<TunnelStatus> {
   static final RegExp _noEchKey = RegExp(
     r'ECH is on but there is no ECH key to offer',
   );
 
-  final Ref _ref;
-  final TunnelChannel _channel;
-  StreamSubscription<TunnelStatus>? _subscription;
-  StreamSubscription<String>? _logSubscription;
   Timer? _ticker;
   bool _connecting = false;
+  Completer<void>? _idle;
+
+  late TunnelChannel _channel;
+
+  @override
+  TunnelStatus build() {
+    final channel = _channel = ref.watch(tunnelChannelProvider);
+    final statuses = channel.statusStream.listen(_onStatus);
+    final lines = channel.logStream.listen(_onLog);
+    ref.onDispose(() {
+      statuses.cancel();
+      lines.cancel();
+      _stopTicker();
+    });
+    unawaited(Future<void>.microtask(_syncInitialStatus));
+    return TunnelStatus.initial;
+  }
 
   void _onLog(String line) {
     if (_noEchKey.hasMatch(line)) {
-      _ref.read(echKeyMissingProvider.notifier).state = true;
+      ref.read(echKeyMissingProvider.notifier).set(true);
     }
     final regions = PsiphonServerList.reportedRegions(line);
     if (regions != null) {
-      unawaited(_ref.read(psiphonRegionsProvider.notifier).remember(regions));
+      unawaited(ref.read(psiphonRegionsProvider.notifier).remember(regions));
     }
   }
 
   Future<void> _syncInitialStatus() async {
     try {
-      _onStatus(await _channel.currentStatus());
+      final status = await _channel.currentStatus();
+      if (ref.mounted) _onStatus(status);
     } catch (_) {}
   }
+
+  void _log(String message, {LogLevel level = LogLevel.info}) =>
+      ref.read(logBookProvider.notifier).app(message, level: level);
 
   void _onStatus(TunnelStatus status) {
     final previous = state;
     state = status;
 
+    final fromSession = previous.stage.isBusy || previous.stage.isActive;
+    if (status.stage != previous.stage &&
+        (fromSession || status.stage.isBusy || status.stage.isActive)) {
+      final failed = status.stage == TunnelStage.failed;
+      final message = status.message;
+      _log(
+        message == null || message.isEmpty
+            ? 'state: ${status.stage.name}'
+            : 'state: ${status.stage.name} ($message)',
+        level: failed ? LogLevel.error : LogLevel.info,
+      );
+      if (failed && fromSession) {
+        final reason = message == null || message.isEmpty
+            ? 'the tunnel stopped'
+            : message;
+        unawaited(
+          Future<void>(() {
+            if (!ref.mounted) return;
+            ref
+                .read(crashBookProvider)
+                .record(
+                  CrashKind.tunnel,
+                  reason,
+                  ref.read(logBookProvider.notifier).tail(80),
+                );
+          }),
+        );
+      }
+    }
+
     if (status.stage == TunnelStage.connected &&
         previous.stage != TunnelStage.connected) {
       _startTicker();
-      final port = _ref.read(tunnelSettingsProvider).httpProxyPort;
-      _ref.read(geoProvider.notifier).resolveExit(port);
+      final TunnelSettings running =
+          ref.read(sessionSettingsProvider) ?? ref.read(tunnelSettingsProvider);
+      ref.read(geoProvider.notifier).resolveExit(running.httpProxyPort);
     }
 
     if (status.stage != TunnelStage.connected &&
         previous.stage == TunnelStage.connected) {
       _stopTicker();
-      _ref.read(geoProvider.notifier).clearExit();
+      ref.read(geoProvider.notifier).clearExit();
     }
 
     if (status.stage.isIdle) {
       _stopTicker();
-      _ref.read(geoProvider.notifier).clearExit();
+      ref.read(geoProvider.notifier).clearExit();
       if (previous.stage.isActive || previous.stage.isBusy) {
-        _ref.read(sessionSettingsProvider.notifier).state = null;
+        ref.read(sessionSettingsProvider.notifier).set(null);
       }
+      final idle = _idle;
+      if (idle != null && !idle.isCompleted) idle.complete();
     }
   }
 
   void _startTicker() {
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = state.copyWith();
     });
   }
@@ -218,21 +279,26 @@ class TunnelController extends StateNotifier<TunnelStatus> {
     _connecting = true;
 
     try {
-      final settings = _ref.read(tunnelSettingsProvider);
+      final settings = ref.read(tunnelSettingsProvider);
 
       if (!settings.proxyOnly) {
         final granted = await _channel.prepare();
-        if (!granted) return false;
+        if (!granted) {
+          _log('the VPN permission was not granted', level: LogLevel.warn);
+          return false;
+        }
       }
 
-      _ref.read(sessionSettingsProvider.notifier).state = settings;
-      _ref.read(echKeyMissingProvider.notifier).state = false;
-      state = state.copyWith(
-        stage: TunnelStage.connecting,
-        clearMessage: true,
-      );
-      final entries = settings.usesPsiphon && settings.psiphonBundledList
-          ? await _ref.read(psiphonDataProvider).serverEntries()
+      _log('connecting: ${settings.modeLabel}');
+
+      ref.read(sessionSettingsProvider.notifier).set(settings);
+      ref.read(echKeyMissingProvider.notifier).set(false);
+      state = state.copyWith(stage: TunnelStage.connecting, clearMessage: true);
+      final startsPsiphon =
+          settings.usesPsiphon ||
+          (settings.usesHandshakeVia && settings.handshakeViaRegion);
+      final entries = startsPsiphon && settings.psiphonBundledList
+          ? await ref.read(psiphonDataProvider).serverEntries()
           : null;
       await _channel.connect(settings, psiphonServerEntries: entries);
 
@@ -244,11 +310,28 @@ class TunnelController extends StateNotifier<TunnelStatus> {
   }
 
   Future<void> disconnect() async {
+    _log('disconnecting');
     state = state.copyWith(
       stage: TunnelStage.disconnecting,
       clearMessage: true,
     );
     await _channel.disconnect();
+  }
+
+  Future<bool> reconnect() async {
+    if (state.stage.isIdle) return connect();
+    _log('reconnecting to apply the changed settings');
+    final idle = _idle = Completer<void>();
+    await disconnect();
+    try {
+      await idle.future.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      return false;
+    } finally {
+      if (identical(_idle, idle)) _idle = null;
+    }
+    if (!ref.mounted) return false;
+    return connect();
   }
 
   Future<bool> toggle() async {
@@ -258,33 +341,35 @@ class TunnelController extends StateNotifier<TunnelStatus> {
     }
     return connect();
   }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    _logSubscription?.cancel();
-    _stopTicker();
-    super.dispose();
-  }
 }
 
-final echKeyMissingProvider = StateProvider<bool>((ref) => false);
+final echKeyMissingProvider = NotifierProvider<Flag, bool>(Flag.new);
 
-class PsiphonRegionsController extends StateNotifier<Set<String>> {
-  PsiphonRegionsController(this._store, this._data)
-    : _reported = _store.readPsiphonRegions(),
-      super(SplayTreeSet<String>.of(_store.readPsiphonRegions())) {
-    unawaited(_loadBundled());
-  }
+final reconnectNeededProvider = Provider<bool>((ref) {
+  final stage = ref.watch(tunnelProvider.select((status) => status.stage));
+  if (stage.isIdle || stage == TunnelStage.disconnecting) return false;
+  final running = ref.watch(sessionSettingsProvider);
+  if (running == null) return false;
+  return ref.watch(tunnelSettingsProvider).needsReconnectFrom(running);
+});
 
-  final SettingsStore _store;
-  final PsiphonData _data;
-  Set<String> _reported;
+class PsiphonRegionsController extends Notifier<Set<String>> {
+  Set<String> _reported = const <String>{};
   Set<String> _bundled = const <String>{};
 
-  Future<void> _loadBundled() async {
-    final regions = await _data.bundledRegions();
-    if (!mounted) return;
+  late SettingsStore _store;
+
+  @override
+  Set<String> build() {
+    _store = ref.watch(settingsStoreProvider);
+    _reported = _store.readPsiphonRegions();
+    unawaited(_loadBundled(ref.watch(psiphonDataProvider)));
+    return SplayTreeSet<String>.of(_reported);
+  }
+
+  Future<void> _loadBundled(PsiphonData data) async {
+    final regions = await data.bundledRegions();
+    if (!ref.mounted) return;
     _bundled = regions;
     _publish();
   }
@@ -302,24 +387,19 @@ class PsiphonRegionsController extends StateNotifier<Set<String>> {
   }
 
   void _publish() {
-    if (!mounted) return;
+    if (!ref.mounted) return;
     state = SplayTreeSet<String>.of(<String>{..._reported, ..._bundled});
   }
 }
 
 final psiphonRegionsProvider =
-    StateNotifierProvider<PsiphonRegionsController, Set<String>>((ref) {
-      return PsiphonRegionsController(
-        ref.watch(settingsStoreProvider),
-        ref.watch(psiphonDataProvider),
-      );
-    });
+    NotifierProvider<PsiphonRegionsController, Set<String>>(
+      PsiphonRegionsController.new,
+    );
 
-final tunnelProvider = StateNotifierProvider<TunnelController, TunnelStatus>((
-  ref,
-) {
-  return TunnelController(ref, ref.watch(tunnelChannelProvider));
-});
+final tunnelProvider = NotifierProvider<TunnelController, TunnelStatus>(
+  TunnelController.new,
+);
 
 final tunnelLogsProvider = StreamProvider<String>((ref) {
   return ref.watch(tunnelChannelProvider).logStream;
@@ -334,17 +414,17 @@ class LoginCodeRequest {
   bool get isRetry => attempt > 1;
 }
 
-class LoginCodeController extends StateNotifier<LoginCodeRequest?> {
-  LoginCodeController(this._channel) : super(null) {
-    _subscription = _channel.logStream.listen(_onLine);
-  }
-
+class LoginCodeController extends Notifier<LoginCodeRequest?> {
   static final RegExp _marker = RegExp(
     r'login-code-needed\s+attempt=(\d+)\s+email=(\S+)',
   );
 
-  final TunnelChannel _channel;
-  StreamSubscription<String>? _subscription;
+  @override
+  LoginCodeRequest? build() {
+    final lines = ref.watch(tunnelChannelProvider).logStream.listen(_onLine);
+    ref.onDispose(lines.cancel);
+    return null;
+  }
 
   void _onLine(String line) {
     final match = _marker.firstMatch(line);
@@ -357,26 +437,20 @@ class LoginCodeController extends StateNotifier<LoginCodeRequest?> {
   }
 
   Future<bool> submit(String code) async {
-    final accepted = await _channel.submitLoginCode(code);
-    if (accepted && mounted) state = null;
+    final accepted = await ref
+        .read(tunnelChannelProvider)
+        .submitLoginCode(code);
+    if (accepted && ref.mounted) state = null;
     return accepted;
   }
 
-  void dismiss() {
-    if (mounted) state = null;
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
-  }
+  void dismiss() => state = null;
 }
 
 final loginCodeProvider =
-    StateNotifierProvider<LoginCodeController, LoginCodeRequest?>((ref) {
-      return LoginCodeController(ref.watch(tunnelChannelProvider));
-    });
+    NotifierProvider<LoginCodeController, LoginCodeRequest?>(
+      LoginCodeController.new,
+    );
 
 final tunnelCapabilityProvider = FutureProvider<TunnelCapability>((ref) {
   return ref.watch(tunnelChannelProvider).capability();
