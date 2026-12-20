@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 const String kFontFamily = 'Vazirmatn';
 
@@ -58,12 +58,37 @@ class AppPalette {
     isDark: true,
   );
 
+  static const AppPalette black = AppPalette(
+    canvas: Color(0xFF000000),
+    card: Color(0xFF0B0B0D),
+    cardPressed: Color(0xFF1A1B1F),
+    separator: Color(0xFF232429),
+    label: Color(0xFFFFFFFF),
+    labelSecondary: AppColors.subtitle,
+    track: Color(0xFF2A2C33),
+    isDark: true,
+  );
+
   static AppPalette of(BuildContext context) {
     final brightness =
         CupertinoTheme.of(context).brightness ??
         MediaQuery.platformBrightnessOf(context);
-    return brightness == Brightness.dark ? dark : light;
+    if (brightness != Brightness.dark) return light;
+    return BlackTheme.enabledFor(context) ? black : dark;
   }
+}
+
+class BlackTheme extends InheritedWidget {
+  const BlackTheme({super.key, required this.enabled, required super.child});
+
+  final bool enabled;
+
+  static bool enabledFor(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BlackTheme>()?.enabled ??
+      false;
+
+  @override
+  bool updateShouldNotify(BlackTheme oldWidget) => enabled != oldWidget.enabled;
 }
 
 extension PaletteContext on BuildContext {
@@ -141,9 +166,9 @@ class AppText {
 class AppTheme {
   const AppTheme._();
 
-  static CupertinoThemeData build(Brightness brightness) {
+  static CupertinoThemeData build(Brightness brightness, {bool black = false}) {
     final palette = brightness == Brightness.dark
-        ? AppPalette.dark
+        ? (black ? AppPalette.black : AppPalette.dark)
         : AppPalette.light;
 
     return CupertinoThemeData(
