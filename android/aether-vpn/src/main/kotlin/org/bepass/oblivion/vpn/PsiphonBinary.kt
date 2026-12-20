@@ -31,7 +31,7 @@ object PsiphonBinary {
                 ?.trim()
                 ?.takeIf(String::isNotEmpty)
                 ?.let { "psiphon $it" }
-                ?: "psiphon (unavailable revision)"
+                ?: "psiphon"
         }.getOrElse { "unavailable" }
     }
 }

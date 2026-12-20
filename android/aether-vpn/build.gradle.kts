@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 val abiTargets = mapOf(
@@ -35,7 +34,7 @@ val aetherCoreDir = file("../../aetherproject/aether")
 
 val ndkRelease = (project.findProperty("ndkVersion") as String?)
     ?: System.getenv("ANDROID_NDK_VERSION")
-    ?: "29.0.13846066"
+    ?: "28.2.13676358"
 
 android {
     namespace = "org.bepass.oblivion.vpn"
@@ -82,7 +81,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
 }
 
 fun sdkDirectory(): File? {
@@ -159,6 +158,19 @@ fun runCommand(
     return process.waitFor() to output
 }
 
+fun ndkClang(abi: String): File {
+    val ndkDir = resolveNdkDir()
+        ?: throw GradleException("Android NDK not found, set ANDROID_NDK_HOME")
+    val triple = abiTargets[abi] ?: throw GradleException("no target is known for $abi")
+    val name = when (abi) {
+        "armeabi-v7a" -> "armv7a-linux-androideabi24-clang"
+        else -> "${triple}24-clang"
+    }
+    val clang = File(ndkDir, "toolchains/llvm/prebuilt/${hostTag(ndkDir)}/bin/$name")
+    if (!clang.exists()) throw GradleException("NDK clang not found: ${clang.absolutePath}")
+    return clang
+}
+
 val psiphonBuildScript = file("../../aetherproject/psiphon-build.sh")
 
 val goArches = mapOf(
@@ -196,12 +208,13 @@ val buildPsiphonCore by tasks.registering {
                 listOf(
                     "bash",
                     psiphonBuildScript.absolutePath,
-                    "linux",
+                    "android",
                     goarch,
                     staging.absolutePath,
                     goarm,
                 ),
                 projectDir,
+                mapOf("CC" to ndkClang(abi).absolutePath),
             )
             if (status != 0) {
                 throw GradleException("psiphon build for $abi failed: $output")
@@ -215,6 +228,59 @@ val buildPsiphonCore by tasks.registering {
             val dest = File(outputDir, abi)
             dest.mkdirs()
             built.copyTo(File(dest, "libpsiphon.so"), overwrite = true)
+        }
+    }
+}
+
+val xrayBuildScript = file("../../tools/xray-build.sh")
+
+val buildXrayCore by tasks.registering {
+    group = "aether"
+    description = "Builds the Xray-core client, one per Android ABI"
+
+    val outputDir = file("src/main/jniLibs")
+    outputs.dir(outputDir)
+    inputs.file(xrayBuildScript)
+    inputs.property("abis", selectedAbis.keys.sorted().joinToString(","))
+
+    doLast {
+        if (!xrayBuildScript.exists()) {
+            throw GradleException("xray-build.sh not found at ${xrayBuildScript.absolutePath}")
+        }
+
+        for (abi in selectedAbis.keys) {
+            val (goarch, goarm) = goArches[abi]
+                ?: throw GradleException("no go architecture is known for $abi")
+
+            val staging = File(layout.buildDirectory.get().asFile, "xray/$abi")
+            staging.deleteRecursively()
+            staging.mkdirs()
+
+            logger.lifecycle("[xray] building for $abi")
+            val (status, output) = runCommand(
+                listOf(
+                    "bash",
+                    xrayBuildScript.absolutePath,
+                    "android",
+                    goarch,
+                    staging.absolutePath,
+                    goarm,
+                ),
+                projectDir,
+                mapOf("CC" to ndkClang(abi).absolutePath),
+            )
+            if (status != 0) {
+                throw GradleException("xray build for $abi failed: $output")
+            }
+
+            val built = File(staging, "xray")
+            if (!built.isFile) {
+                throw GradleException("xray build for $abi produced nothing")
+            }
+
+            val dest = File(outputDir, abi)
+            dest.mkdirs()
+            built.copyTo(File(dest, "libxray.so"), overwrite = true)
         }
     }
 }
@@ -251,12 +317,13 @@ val buildTorTransports by tasks.registering {
                 listOf(
                     "bash",
                     transportBuildScript.absolutePath,
-                    "linux",
+                    "android",
                     goarch,
                     staging.absolutePath,
                     goarm,
                 ),
                 projectDir,
+                mapOf("CC" to ndkClang(abi).absolutePath),
             )
             if (status != 0) {
                 throw GradleException("lyrebird build for $abi failed: $output")
@@ -440,4 +507,11 @@ val buildAetherCore by tasks.registering {
 
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
-    .configureEach { dependsOn(buildAetherCore, buildPsiphonCore, buildTorTransports) }
+    .configureEach {
+        dependsOn(
+            buildAetherCore,
+            buildPsiphonCore,
+            buildTorTransports,
+            buildXrayCore,
+        )
+    }
