@@ -80,13 +80,14 @@ class GeoEndpoint {
         (connection is Map
             ? _text(connection['isp']) ?? _text(connection['org'])
             : null) ??
-        (asn is Map ? _text(asn['name']) ?? _text(asn['org']) : null);
+        (asn is Map ? _text(asn['name']) ?? _text(asn['org']) : null) ??
+        _text(json['as']);
 
     return GeoEndpoint(
       ip: ip,
       countryCode: (code ?? '').toUpperCase(),
       country: name,
-      city: _text(json['city']),
+      city: _text(json['city']) ?? _text(json['city_name']),
       isp: _cleanIsp(isp),
     );
   }
