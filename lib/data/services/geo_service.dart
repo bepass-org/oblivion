@@ -37,6 +37,7 @@ class GeoService {
       ),
       GeoFormat.json,
     ),
+    GeoProvider(Uri.parse('https://api.ip2location.io/'), GeoFormat.json),
   ];
 
   static final List<GeoProvider> _ispProviders = <GeoProvider>[
@@ -48,6 +49,7 @@ class GeoService {
       GeoFormat.json,
     ),
     GeoProvider(Uri.parse('https://ipinfo.io/json'), GeoFormat.json),
+    GeoProvider(Uri.parse('https://api.ip2location.io/'), GeoFormat.json),
   ];
 
   static const Duration _timeout = Duration(seconds: 8);
