@@ -214,7 +214,10 @@ val buildPsiphonCore by tasks.registering {
                     goarm,
                 ),
                 projectDir,
-                mapOf("CC" to ndkClang(abi).absolutePath),
+                mapOf(
+                    "CC" to ndkClang(abi).absolutePath,
+                    "CGO_LDFLAGS" to "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
+                ),
             )
             if (status != 0) {
                 throw GradleException("psiphon build for $abi failed: $output")
@@ -267,7 +270,10 @@ val buildXrayCore by tasks.registering {
                     goarm,
                 ),
                 projectDir,
-                mapOf("CC" to ndkClang(abi).absolutePath),
+                mapOf(
+                    "CC" to ndkClang(abi).absolutePath,
+                    "CGO_LDFLAGS" to "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
+                ),
             )
             if (status != 0) {
                 throw GradleException("xray build for $abi failed: $output")
@@ -323,7 +329,10 @@ val buildTorTransports by tasks.registering {
                     goarm,
                 ),
                 projectDir,
-                mapOf("CC" to ndkClang(abi).absolutePath),
+                mapOf(
+                    "CC" to ndkClang(abi).absolutePath,
+                    "CGO_LDFLAGS" to "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
+                ),
             )
             if (status != 0) {
                 throw GradleException("lyrebird build for $abi failed: $output")
