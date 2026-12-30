@@ -89,7 +89,9 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
   @override
   void initState() {
     super.initState();
-    ref.invalidate(installedAppsProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(installedAppsProvider);
+    });
   }
 
   @override
