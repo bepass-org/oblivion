@@ -189,8 +189,8 @@ class HomeScreen extends ConsumerWidget {
                         margin: EdgeInsets.fromLTRB(24, 12, 24, 0),
                       ),
                       const SizedBox(height: 10),
-                      SizedBox(
-                        height: 44,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
                         child: ConnectionDetail(
                           status: status,
                           geo: geo,
