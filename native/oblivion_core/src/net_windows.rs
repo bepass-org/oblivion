@@ -217,14 +217,21 @@ pub fn apply_tunnel_routes(
         return outcome;
     }
 
-    let next_hop = if ipv6 { "::" } else { "0.0.0.0" };
-    for half in halves(ipv6) {
-        let script = format!(
-            "New-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -NextHop '{}' \
-             -RouteMetric {} -PolicyStore ActiveStore -ErrorAction Stop | Out-Null",
-            half, index, next_hop, TUNNEL_METRIC
-        );
-        run(&script, &format!("route {half} onto {interface}"), &mut outcome);
+    let mut families = vec![false];
+    if ipv6 {
+        families.push(true);
+    }
+
+    for family_ipv6 in families {
+        let next_hop = if family_ipv6 { "::" } else { "0.0.0.0" };
+        for half in halves(family_ipv6) {
+            let script = format!(
+                "New-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -NextHop '{}' \
+                 -RouteMetric {} -PolicyStore ActiveStore -ErrorAction Stop | Out-Null",
+                half, index, next_hop, TUNNEL_METRIC
+            );
+            run(&script, &format!("route {half} onto {interface}"), &mut outcome);
+        }
     }
 
     outcome
